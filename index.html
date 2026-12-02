@@ -184,7 +184,7 @@
         <label class="inline-flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-full shadow-sm cursor-pointer select-none">
           <span class="text-[12px] font-medium text-[#1c1c1e]">Solo únicos</span>
           <span class="ios-switch">
-            <input id="toggleUnique" type="checkbox" />
+            <input id="toggleUnique" type="checkbox" checked />
             <span class="ios-slider"></span>
           </span>
         </label>
@@ -389,12 +389,15 @@
       <section class="lg:col-span-6 apple-card p-6 relative">
         <div class="flex items-center justify-between gap-2 mb-3">
           <h2 id="listTitle" class="text-[16px] font-semibold tracking-tight text-[#1c1c1e]">Asistentes · Jueves</h2>
-          <div class="flex items-center gap-1.5">
+          <div class="grid grid-cols-3 gap-1.5">
             <button id="tabBtnJueves" type="button" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer">
               Jueves (<span id="countTabJueves">112</span>)
             </button>
             <button id="tabBtnViernes" type="button" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer">
               Viernes (<span id="countTabViernes">136</span>)
+            </button>
+            <button id="tabBtnAmbos" type="button" class="px-2 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer">
+              Ambos (<span id="countTabAmbos">81</span>)
             </button>
           </div>
         </div>
@@ -429,7 +432,7 @@
           <div class="flex items-center justify-between mb-2">
             <div>
               <h3 class="text-[15px] font-semibold tracking-tight text-[#1c1c1e]">Estadística por Día</h3>
-              <p class="text-[12px] text-[#8e8e93]">Distribución de registros y total por fecha</p>
+              <p class="text-[12px] text-[#8e8e93]">Totales por día y desglose de modalidad</p>
             </div>
             <span id="chartTotalPill" class="text-[12px] font-semibold text-[#1c1c1e] bg-[#f5f5f7] px-3 py-1 rounded-full">
               167 total
@@ -446,15 +449,13 @@
 
           <!-- Tarjeta inferior izquierda: Duplicados / Revisión -->
           <section class="apple-card p-5 flex flex-col justify-between min-h-[168px]">
-            <div class="text-center text-[11px] font-medium text-[#8e8e93]">Control de duplicados</div>
+            <div class="text-center text-[11px] font-medium text-[#8e8e93]">Registros repetidos exactos</div>
 
-            <div id="dupCardBody" class="text-center my-2">
+              <div id="dupCardBody" class="my-2">
               <!-- Contenido dinámico del duplicado -->
             </div>
 
-            <div id="dupDotsContainer" class="flex items-center justify-center gap-1.5 pt-1">
-              <!-- Puntos indicadores -->
-            </div>
+              <div id="dupDotsContainer" class="hidden"></div>
           </section>
 
           <!-- Tarjeta inferior derecha: Acceso rápido a exportar / sincronizar -->
@@ -741,7 +742,7 @@
     const STORAGE_KEY_SOURCE = 'foro_udg_2026_source_v1';
     const STORAGE_KEY_AUTOCONNECT_DISABLED = 'foro_udg_2026_autoconnect_off_v1';
     // ID de la hoja de cálculo vinculada al registro del Foro Ciencia UDG 2026
-    const DEFAULT_SHEET_ID = '168sADCB0ZidHhzhbqACpds4Q8ogUziUNuAcxyfl5AKw';
+    const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/168sADCB0ZidHhzhbqACpds4Q8ogUziUNuAcxyfl5AKw/edit?gid=1096173723';
 
     function normalizeText(str) {
       return (str || '')
@@ -751,6 +752,16 @@
         .toLowerCase()
         .replace(/\s+/g, ' ')
         .trim();
+    }
+
+    function escapeHtml(value) {
+      return String(value || '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
     }
 
     function getInitials(name) {
@@ -770,14 +781,6 @@
 
     function processRecords(raw) {
       const seenExactKeys = new Set();
-      const nameCounts = new Map();
-
-      raw.forEach((row) => {
-        const normName = normalizeText(row[3] || '');
-        if (normName) {
-          nameCounts.set(normName, (nameCounts.get(normName) || 0) + 1);
-        }
-      });
 
       return raw.map((row, idx) => {
         const [timestamp, emailCuenta, emailContacto, nombre, diasRaw, adsRaw, conf1, conf2] = row;
@@ -821,13 +824,10 @@
         const exactKey = `${normName}||${normEmail}`;
 
         let estadoDuplicado = 'Único';
-        if (seenExactKeys.has(exactKey)) {
+        if (normName && normEmail && seenExactKeys.has(exactKey)) {
           estadoDuplicado = 'Duplicado exacto';
-        } else {
+        } else if (normName && normEmail) {
           seenExactKeys.add(exactKey);
-          if ((nameCounts.get(normName) || 0) > 1) {
-            estadoDuplicado = 'Posible duplicado';
-          }
         }
 
         return {
@@ -845,23 +845,22 @@
           conf1: normalizeConf(conf1),
           conf2: normalizeConf(conf2),
           estadoDuplicado,
-          isExactDuplicate: estadoDuplicado === 'Duplicado exacto',
-          isAnyDuplicate: estadoDuplicado !== 'Único'
+          isExactDuplicate: estadoDuplicado === 'Duplicado exacto'
         };
       });
     }
 
     let ALL_RECORDS = processRecords(RAW_DATA);
-    let DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+    let DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isExactDuplicate);
 
     let state = {
-      excludeExactDuplicates: false,
+      excludeExactDuplicates: true,
       activeTab: 'jueves',
       topSegment: 'dias',
       searchQuery: '',
-      dupSlideIndex: 0,
       connectedUrl: '',
       sourceLabel: 'Corte local',
+      liveConnected: false,
       liveTimerId: null,
       knownKeys: new Set(),
       initializedBaseline: false
@@ -903,7 +902,7 @@
       const alertText = document.getElementById('newRegistrationText');
       if (newList.length === 1) {
         const person = newList[0];
-        const dias = [person.vaJueves ? 'Jueves' : '', person.vaViernes ? 'Viernes' : ''].filter(Boolean).join(' y ');
+          const dias = [person.vaJueves ? 'Jueves' : '', person.vaViernes ? 'Viernes' : ''].filter(Boolean).join(' y ');
         alertText.textContent = `Nuevo registro: ${person.nombre} (${dias})`;
       } else {
         alertText.textContent = `${newList.length} nuevos registros recibidos en tu hoja`;
@@ -945,14 +944,22 @@
       const dot = document.getElementById('connectionDot');
       const label = document.getElementById('connectionLabel');
       const refreshBtn = document.getElementById('btnRefreshConnectedUrl');
-      label.textContent = state.sourceLabel;
+
+      if (state.liveConnected) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        label.textContent = state.sourceLabel;
+      } else if (state.connectedUrl) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+        label.textContent = 'Sin conexión';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        label.textContent = state.sourceLabel;
+      }
 
       if (state.connectedUrl) {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
         refreshBtn.classList.remove('hidden');
         refreshBtn.classList.add('inline-flex');
       } else {
-        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
         refreshBtn.classList.add('hidden');
         refreshBtn.classList.remove('inline-flex');
       }
@@ -1042,7 +1049,9 @@
       const q = normalizeText(state.searchQuery);
 
       const filtered = records.filter(r => {
-        const matchesDay = state.activeTab === 'jueves' ? r.vaJueves : r.vaViernes;
+        const matchesDay = state.activeTab === 'ambos'
+          ? r.vaJueves && r.vaViernes
+          : state.activeTab === 'jueves' ? r.vaJueves : r.vaViernes;
         if (!matchesDay) return false;
         if (!q) return true;
         return (
@@ -1053,22 +1062,28 @@
         );
       });
 
-      const isJue = state.activeTab === 'jueves';
-      document.getElementById('listTitle').textContent = isJue ? 'Asistentes · Jueves' : 'Asistentes · Viernes';
+      const tabLabels = {
+        jueves: 'Jueves',
+        viernes: 'Viernes',
+        ambos: 'Ambos días'
+      };
+      const dayLabel = tabLabels[state.activeTab];
+      document.getElementById('listTitle').textContent = `Asistentes · ${dayLabel}`;
       document.getElementById('listSubCount').textContent = `${filtered.length} personas`;
-      document.getElementById('downloadBtnText').textContent = isJue
-        ? `Descargar Excel Jueves (${filtered.length})`
-        : `Descargar Excel Viernes (${filtered.length})`;
+      document.getElementById('downloadBtnText').textContent =
+        `Descargar Excel ${dayLabel} (${filtered.length})`;
 
-      const btnJ = document.getElementById('tabBtnJueves');
-      const btnV = document.getElementById('tabBtnViernes');
-      if (isJue) {
-        btnJ.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer';
-        btnV.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer';
-      } else {
-        btnV.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer';
-        btnJ.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer';
-      }
+      const tabStyles = {
+        active: 'px-2 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer',
+        inactive: 'px-2 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer'
+      };
+      [
+        ['tabBtnJueves', 'jueves'],
+        ['tabBtnViernes', 'viernes'],
+        ['tabBtnAmbos', 'ambos']
+      ].forEach(([id, tab]) => {
+        document.getElementById(id).className = tabStyles[state.activeTab === tab ? 'active' : 'inactive'];
+      });
 
       const container = document.getElementById('attendeeListContainer');
       if (filtered.length === 0) {
@@ -1080,15 +1095,15 @@
         <div class="py-2.5 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-9 h-9 rounded-full bg-[#f2f2f7] flex items-center justify-center text-[12px] font-semibold text-[#1c1c1e] shrink-0">
-              ${r.initials}
+              ${escapeHtml(r.initials)}
             </div>
             <div class="min-w-0">
-            <div class="text-[13px] font-semibold text-[#1c1c1e] truncate">${r.nombre}</div>
-            <div class="text-[11px] text-[#8e8e93] truncate">${r.emailContacto || r.emailCuenta || '—'}</div>
+            <div class="text-[13px] font-semibold text-[#1c1c1e] truncate">${escapeHtml(r.nombre)}${r.isExactDuplicate ? ' <span class="text-rose-600">· Repetido</span>' : ''}</div>
+            <div class="text-[11px] text-[#8e8e93] truncate">${escapeHtml(r.emailContacto || r.emailCuenta || '—')}</div>
           </div>
         </div>
         <span class="text-[11px] font-medium text-[#6e6e73] bg-[#f5f5f7] px-2.5 py-1 rounded-full shrink-0">
-          ${state.activeTab === 'jueves' ? 'Jueves 3 Dic' : 'Viernes 4 Dic'}
+          ${state.activeTab === 'ambos' ? 'Jueves y Viernes' : state.activeTab === 'jueves' ? 'Jueves 3 Dic' : 'Viernes 4 Dic'}
         </span>
       </div>
     `).join('');
@@ -1096,42 +1111,30 @@
 
     function updateDuplicateCard() {
       const body = document.getElementById('dupCardBody');
-      const dots = document.getElementById('dupDotsContainer');
-
       if (DUPLICATE_RECORDS.length === 0) {
         body.innerHTML = `
-          <div class="w-11 h-11 rounded-full bg-[#f2f2f7] flex items-center justify-center mx-auto text-[13px] font-bold text-[#1c1c1e]">✓</div>
-          <div class="text-[13px] font-semibold text-[#1c1c1e] mt-1.5">Sin duplicados</div>
-          <div class="text-[11px] text-[#8e8e93]">Base limpia</div>
+          <div class="py-3 text-center">
+            <div class="text-[20px] font-bold text-[#1c1c1e]">0</div>
+            <div class="text-[11px] text-[#8e8e93]">Sin registros repetidos</div>
+          </div>
         `;
-        dots.innerHTML = '';
         return;
       }
 
-      if (state.dupSlideIndex >= DUPLICATE_RECORDS.length) state.dupSlideIndex = 0;
-      const item = DUPLICATE_RECORDS[state.dupSlideIndex];
-      const diasEtiqueta = [item.vaJueves ? 'Jueves' : '', item.vaViernes ? 'Viernes' : ''].filter(Boolean).join(' y ');
-
       body.innerHTML = `
-        <div class="w-11 h-11 rounded-full bg-[#f2f2f7] flex items-center justify-center mx-auto text-[12px] font-bold text-[#1c1c1e]">
-          ${item.initials}
+        <div class="mb-1 text-center">
+          <div class="text-[20px] font-bold text-[#1c1c1e]">${DUPLICATE_RECORDS.length}</div>
+          <div class="text-[11px] text-[#8e8e93]">filas repetidas · mismo nombre y correo de cuenta</div>
         </div>
-        <div class="text-[13px] font-semibold text-[#1c1c1e] mt-1.5 truncate">${item.nombre}</div>
-        <div class="text-[11px] text-[#8e8e93] truncate">${item.estadoDuplicado} · ${diasEtiqueta}</div>
+        <div class="max-h-28 overflow-y-auto apple-scroll divide-y divide-black/[0.05]">
+          ${DUPLICATE_RECORDS.map(item => `
+            <div class="py-1.5 text-left">
+              <div class="text-[11px] font-semibold text-[#1c1c1e] truncate">${escapeHtml(item.nombre)}</div>
+              <div class="text-[10px] text-[#8e8e93] truncate">${escapeHtml(item.emailCuenta || item.emailContacto || 'Sin correo')}</div>
+            </div>
+          `).join('')}
+        </div>
       `;
-
-      const maxDots = Math.min(DUPLICATE_RECORDS.length, 6);
-      dots.innerHTML = Array.from({ length: maxDots }, (_, i) => {
-        const active = (state.dupSlideIndex % maxDots) === i;
-        return `<button type="button" data-dot="${i}" class="w-1.5 h-1.5 rounded-full transition cursor-pointer ${active ? 'bg-[#1c1c1e] w-3' : 'bg-[#d1d1d6]'}"></button>`;
-      }).join('');
-
-      dots.querySelectorAll('button[data-dot]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.dupSlideIndex = Number(btn.dataset.dot);
-          updateDuplicateCard();
-        });
-      });
     }
 
     function updateChart(m) {
@@ -1141,11 +1144,11 @@
       mainChart = new Chart(ctx, {
         type: 'bar',
         data: {
-          labels: ['Jueves 3 Dic', 'Viernes 4 Dic', 'Solo Jueves', 'Solo Viernes'],
+          labels: ['Jueves 3 Dic', 'Viernes 4 Dic', 'Ambos días', 'Solo Jueves', 'Solo Viernes'],
           datasets: [{
             label: 'Personas',
-            data: [m.totalJueves, m.totalViernes, m.soloJueves, m.soloViernes],
-            backgroundColor: ['#1c1c1e', '#3a3a3c', '#8e8e93', '#aeaeb2'],
+            data: [m.totalJueves, m.totalViernes, m.enAmbosDias, m.soloJueves, m.soloViernes],
+            backgroundColor: ['#1c1c1e', '#3a3a3c', '#58585a', '#8e8e93', '#aeaeb2'],
             borderRadius: 10,
             borderSkipped: false,
             maxBarThickness: 48
@@ -1208,6 +1211,7 @@
 
       document.getElementById('countTabJueves').textContent = m.totalJueves;
       document.getElementById('countTabViernes').textContent = m.totalViernes;
+      document.getElementById('countTabAmbos').textContent = m.enAmbosDias;
       document.getElementById('chartTotalPill').textContent = `${m.totalRecords} total`;
 
       updateTopSegment();
@@ -1344,8 +1348,7 @@
       const newlyAdded = syncRecordsWithAlert(processed, { allowAlert });
 
       ALL_RECORDS = processed;
-      DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
-      state.dupSlideIndex = 0;
+      DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isExactDuplicate);
       state.sourceLabel = sourceLabel;
 
       try {
@@ -1365,23 +1368,30 @@
       try {
         const url = normalizeGoogleSheetUrl(rawUrl);
         if (!url) return false;
+        state.connectedUrl = url;
         const bustedUrl = `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
         const res = await fetch(bustedUrl, { cache: 'no-store' });
-        if (!res.ok) throw new Error('Error al consultar la hoja');
+        if (!res.ok) throw new Error(`Error al consultar la hoja (HTTP ${res.status})`);
         const csv = await res.text();
         if (/<!doctype html>|<html/i.test(csv.slice(0, 200))) {
           throw new Error('La hoja requiere acceso público o publicación CSV');
         }
-        state.connectedUrl = url;
         const now = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        if (!importSpreadsheetData(csv, `En vivo · ${now}`, silent, { allowAlert })) {
+          throw new Error('No se encontraron registros válidos en la hoja');
+        }
+        state.liveConnected = true;
         state.sourceLabel = `En vivo · ${now}`;
         try {
           localStorage.setItem(STORAGE_KEY_URL, url);
           localStorage.setItem(STORAGE_KEY_SOURCE, state.sourceLabel);
         } catch (_) {}
         updateConnectionBadge();
-        return importSpreadsheetData(csv, state.sourceLabel, silent, { allowAlert });
+        return true;
       } catch (err) {
+        state.liveConnected = false;
+        state.sourceLabel = 'Error de conexión';
+        updateConnectionBadge();
         if (!silent) showToast(err.message || 'No se pudo conectar');
         return false;
       }
@@ -1402,6 +1412,7 @@
       const records = getActiveRecords();
       const juevesList = records.filter(r => r.vaJueves);
       const viernesList = records.filter(r => r.vaViernes);
+      const ambosList = records.filter(r => r.vaJueves && r.vaViernes);
       const m = computeMetrics(records);
 
       const wb = new ExcelJS.Workbook();
@@ -1451,6 +1462,24 @@
         });
       }
 
+      if (dayScope === 'ambos') {
+        const wsA = wb.addWorksheet('Ambos días');
+        wsA.columns = [
+          { header: 'Folio', key: 'folio', width: 15 },
+          { header: 'Nombre Completo', key: 'nombre', width: 34 },
+          { header: 'Correo para contacto', key: 'correo', width: 30 },
+          { header: 'Días asignados', key: 'dia', width: 22 }
+        ];
+        ambosList.forEach((r, idx) => {
+          wsA.addRow({
+            folio: `FC26-AMB-${String(idx + 1).padStart(3, '0')}`,
+            nombre: r.nombre,
+            correo: r.emailContacto || r.emailCuenta,
+            dia: 'Jueves 3 y Viernes 4 Dic'
+          });
+        });
+      }
+
       if (dayScope === 'all') {
         const wsR = wb.addWorksheet('Resumen');
         wsR.addRow(['Concepto', 'Total']);
@@ -1465,7 +1494,7 @@
       const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      const suffix = dayScope === 'jueves' ? 'Jueves_3_Dic' : dayScope === 'viernes' ? 'Viernes_4_Dic' : 'General';
+      const suffix = dayScope === 'jueves' ? 'Jueves_3_Dic' : dayScope === 'viernes' ? 'Viernes_4_Dic' : dayScope === 'ambos' ? 'Ambos_Dias' : 'General';
       link.download = `Control_Foro_Ciencia_UDG_${suffix}.xlsx`;
       link.click();
       URL.revokeObjectURL(link.href);
@@ -1476,7 +1505,7 @@
       let autoConnectDisabled = false;
       try {
         autoConnectDisabled = localStorage.getItem(STORAGE_KEY_AUTOCONNECT_DISABLED) === '1';
-        const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || (!autoConnectDisabled && DEFAULT_SHEET_ID ? normalizeGoogleSheetUrl(DEFAULT_SHEET_ID) : '');
+        const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || (!autoConnectDisabled && DEFAULT_SHEET_URL ? normalizeGoogleSheetUrl(DEFAULT_SHEET_URL) : '');
         const savedRows = localStorage.getItem(STORAGE_KEY_ROWS);
         const savedSource = localStorage.getItem(STORAGE_KEY_SOURCE);
         if (savedUrl) {
@@ -1487,7 +1516,7 @@
           const parsed = JSON.parse(savedRows);
           if (Array.isArray(parsed) && parsed.length > 0) {
             ALL_RECORDS = processRecords(parsed);
-            DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+            DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isExactDuplicate);
             if (savedSource) state.sourceLabel = savedSource;
           }
         }
@@ -1532,6 +1561,11 @@
 
       document.getElementById('tabBtnViernes').addEventListener('click', () => {
         state.activeTab = 'viernes';
+        updateAttendeeList();
+      });
+
+      document.getElementById('tabBtnAmbos').addEventListener('click', () => {
+        state.activeTab = 'ambos';
         updateAttendeeList();
       });
 
@@ -1622,6 +1656,7 @@
       document.getElementById('btnRestoreDefault').addEventListener('click', () => {
         if (state.liveTimerId) clearInterval(state.liveTimerId);
         state.connectedUrl = '';
+        state.liveConnected = false;
         state.sourceLabel = 'Corte local';
         state.initializedBaseline = false;
         document.getElementById('sheetUrlInput').value = '';
@@ -1632,8 +1667,7 @@
           localStorage.removeItem(STORAGE_KEY_SOURCE);
         } catch (_) {}
         ALL_RECORDS = processRecords(RAW_DATA);
-        DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
-        state.dupSlideIndex = 0;
+        DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isExactDuplicate);
         syncRecordsWithAlert(ALL_RECORDS, { allowAlert: false });
         updateConnectionBadge();
         renderDashboard();
