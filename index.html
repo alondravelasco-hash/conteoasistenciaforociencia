@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Asistencia · Foro Ciencia UDG 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    /* Estética Apple iOS/macOS Bento Grid */
+    body {
+      background-color: #efeff1;
+      color: #1c1c1e;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .apple-card {
+      background: #ffffff;
+      border-radius: 30px;
+      box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.2s ease;
+    }
+
+    .apple-card:hover {
+      box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.065), 0 2px 6px rgba(0, 0, 0, 0.025);
+    }
+
+    .apple-inset {
+      background: #f5f5f7;
+      border-radius: 18px;
+    }
+
+    /* Control segmentado nativo estilo iOS */
+    .segmented-control {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f2f2f7;
+      padding: 3px;
+      border-radius: 13px;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+    }
+
+    .segmented-pill {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .segmented-btn {
+      position: relative;
+      z-index: 1;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: color 0.2s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Scrollbar sutil tipo macOS */
+    .apple-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+
+    .apple-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .apple-scroll::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.12);
+      border-radius: 9999px;
+    }
+
+    .apple-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    /* Switch tipo iOS */
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .ios-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #d1d1d6;
+      transition: 0.25s;
+      border-radius: 9999px;
+    }
+
+    .ios-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #ffffff;
+      transition: 0.25s;
+      border-radius: 9999px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    input:checked + .ios-slider {
+      background-color: #1c1c1e;
+    }
+
+    input:checked + .ios-slider:before {
+      transform: translateX(18px);
+    }
+
+    /* Banner de aviso cuando entra un registro nuevo */
+    @keyframes applePop {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .new-entry-banner {
+      animation: applePop 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen py-6 px-4 sm:px-7">
+
+  <!-- Contenedor principal centrado tipo lienzo Apple -->
+  <div class="max-w-[1060px] mx-auto space-y-4">
+
+    <!-- Aviso destacado cuando llega al menos un registro nuevo -->
+    <div id="newRegistrationAlert" class="new-entry-banner hidden items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#1c1c1e] text-white shadow-lg">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+        <span id="newRegistrationText" class="text-[12px] font-semibold truncate">Nuevo registro detectado</span>
+      </div>
+      <button id="btnDismissAlert" type="button" class="text-[11px] font-semibold text-white/75 hover:text-white px-2.5 py-1 rounded-full bg-white/10 cursor-pointer shrink-0">
+        Entendido
+      </button>
+    </div>
+
+    <!-- Barra superior discreta de estado y sincronización en vivo -->
+    <header class="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="text-[13px] font-semibold tracking-tight text-[#1c1c1e]">Foro Ciencia UDG 2026</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-white text-[11px] font-semibold text-[#6e6e73] shadow-sm">
+          <span id="topTotalPeople">167</span> registros
+        </span>
+        <span id="connectionStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[11px] font-medium text-[#6e6e73] shadow-sm">
+          <span id="connectionDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span id="connectionLabel">Corte local</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btnRefreshConnectedUrl"
+          type="button"
+          class="hidden items-center gap-1.5 bg-white hover:bg-[#f5f5f7] text-[#1c1c1e] text-[12px] font-semibold px-3.5 py-1.5 rounded-full shadow-sm transition cursor-pointer"
+        >
+          <span>Actualizar</span>
+        </button>
+
+        <label class="inline-flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-full shadow-sm cursor-pointer select-none">
+          <span class="text-[12px] font-medium text-[#1c1c1e]">Solo únicos</span>
+          <span class="ios-switch">
+            <input id="toggleUnique" type="checkbox" />
+            <span class="ios-slider"></span>
+          </span>
+        </label>
+
+        <button
+          id="btnOpenImport"
+          type="button"
+          class="inline-flex items-center gap-1.5 bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white text-[12px] font-semibold px-4 py-1.5 rounded-full shadow-sm transition cursor-pointer"
+        >
+          <span>Conectar Base</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         FILA 1 (Réplica de la fila superior: Tarjeta ancha + Tarjeta derecha)
+         ===================================================================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Tarjeta superior izquierda (7 cols): Cabecera de asistencia y filtro rápido -->
+      <section class="lg:col-span-7 apple-card p-6 flex flex-col justify-between min-h-[178px]">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-full bg-[#f2f2f7] flex items-center justify-center text-[15px] font-semibold text-[#1c1c1e] shrink-0">
+              FC
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-[16px] font-semibold tracking-tight text-[#1c1c1e]">Asistencia por Día</h2>
+                <span id="modePill" class="text-[11px] font-medium text-[#6e6e73] bg-[#f5f5f7] px-2.5 py-0.5 rounded-full">
+                  Todos los registros
+                </span>
+              </div>
+              <p class="text-[12px] text-[#6e6e73] mt-0.5">
+                Conteo en vivo · <span id="juevesSummaryText" class="font-semibold text-[#1c1c1e]">112 Jueves</span> · <span id="viernesSummaryText" class="font-semibold text-[#1c1c1e]">136 Viernes</span>
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-[#8e8e93]">
+            <button id="btnQuickJueves" type="button" title="Ver Jueves" class="px-2.5 py-1 rounded-full bg-[#f5f5f7] hover:bg-[#e5e5ea] text-[11px] font-semibold text-[#1c1c1e] transition cursor-pointer">
+              Jue <span id="pillJueNum">112</span>
+            </button>
+            <button id="btnQuickViernes" type="button" title="Ver Viernes" class="px-2.5 py-1 rounded-full bg-[#f5f5f7] hover:bg-[#e5e5ea] text-[11px] font-semibold text-[#1c1c1e] transition cursor-pointer">
+              Vie <span id="pillVieNum">136</span>
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[14px] text-[#3a3a3c] leading-relaxed my-3">
+          Consulta en tiempo real cuántas personas asisten el jueves y el viernes (incluyendo quienes marcan ambos días) y exporta el control listo en Excel.
+        </p>
+
+        <!-- Barra inferior estilo "Type here..." + acciones rápidas -->
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Buscar asistente o correo..."
+            class="w-full bg-transparent text-[13px] text-[#1c1c1e] placeholder:text-[#8e8e93] focus:outline-none"
+          />
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnExportJueves" type="button" title="Descargar Excel Jueves" class="px-2.5 py-1 rounded-full bg-[#f5f5f7] hover:bg-[#e5e5ea] text-[11px] font-semibold text-[#1c1c1e] transition cursor-pointer">
+              XLS Jue
+            </button>
+            <button id="btnExportViernes" type="button" title="Descargar Excel Viernes" class="px-2.5 py-1 rounded-full bg-[#f5f5f7] hover:bg-[#e5e5ea] text-[11px] font-semibold text-[#1c1c1e] transition cursor-pointer">
+              XLS Vie
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta superior derecha (5 cols): Control segmentado estilo "Today's To Do" -->
+      <section class="lg:col-span-5 apple-card p-6 flex flex-col justify-between min-h-[178px]">
+        <div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-[16px] font-semibold tracking-tight text-[#1c1c1e]">Métricas Clave</h2>
+            <span id="topSegmentSubtitle" class="text-[12px] text-[#8e8e93]">Jueves vs. Viernes</span>
+          </div>
+
+          <div class="segmented-control mt-3">
+            <div id="topSegmentPill" class="segmented-pill"></div>
+            <button id="segTabDias" type="button" class="segmented-btn text-[#1c1c1e]">Por Día</button>
+            <button id="segTabConfs" type="button" class="segmented-btn text-[#6e6e73]">Cupo / UDG</button>
+          </div>
+        </div>
+
+        <div id="topSegmentContent" class="mt-3 space-y-2">
+          <!-- Inyectado dinámicamente -->
+        </div>
+      </section>
+
+    </div>
+
+    <!-- =====================================================================
+         FILA 2 (Réplica de la fila media: 3 tarjetas proporcionadas)
+         ===================================================================== -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+
+      <!-- Tarjeta media izquierda (3 cols): Clúster de 4 círculos con conteo por día -->
+      <section class="md:col-span-3 apple-card p-5 flex flex-col items-center justify-between text-center min-h-[188px]">
+        <div class="grid grid-cols-2 gap-2.5 my-auto">
+          <div class="w-14 h-14 rounded-full bg-[#f2f2f7] flex flex-col items-center justify-center">
+            <span id="circleJueVal" class="text-[15px] font-bold text-[#1c1c1e] leading-none">112</span>
+            <span class="text-[9px] font-semibold text-[#6e6e73] mt-1">JUEVES</span>
+          </div>
+          <div class="w-14 h-14 rounded-full bg-[#f2f2f7] flex flex-col items-center justify-center">
+            <span id="circleVieVal" class="text-[15px] font-bold text-[#1c1c1e] leading-none">136</span>
+            <span class="text-[9px] font-semibold text-[#6e6e73] mt-1">VIERNES</span>
+          </div>
+          <div class="w-14 h-14 rounded-full bg-[#f2f2f7] flex flex-col items-center justify-center">
+            <span id="circleSoloJueVal" class="text-[15px] font-bold text-[#1c1c1e] leading-none">31</span>
+            <span class="text-[9px] font-semibold text-[#6e6e73] mt-1">SOLO JUE</span>
+          </div>
+          <div class="w-14 h-14 rounded-full bg-[#1c1c1e] flex flex-col items-center justify-center text-white">
+            <span id="circleSoloVieVal" class="text-[15px] font-bold leading-none">55</span>
+            <span class="text-[9px] font-semibold text-white/75 mt-1">SOLO VIE</span>
+          </div>
+        </div>
+
+        <div class="mt-2">
+          <div class="text-[13px] font-semibold text-[#1c1c1e]"><span id="totalRegistrosLabel">167</span> Registros</div>
+          <div class="text-[11px] text-[#8e8e93]"><span id="soloVieSubLabel">55</span> solo viernes</div>
+        </div>
+      </section>
+
+      <!-- Tarjeta media centro (6 cols): Bloques separados de Jueves y Viernes -->
+      <section class="md:col-span-6 apple-card p-6 flex flex-col justify-between min-h-[188px]">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-[12px] text-[#8e8e93]">Conteo separado por fecha</p>
+            <h2 class="text-[18px] font-semibold tracking-tight text-[#1c1c1e]">Jueves y Viernes</h2>
+          </div>
+          <span class="text-[12px] font-medium text-[#6e6e73] bg-[#f5f5f7] px-3 py-1 rounded-full">
+            <span id="totalBoletosLabel">248</span> accesos
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-3">
+          <div class="apple-inset p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-[#8e8e93]">Jueves 3 Dic</div>
+              <div class="text-[22px] font-bold tracking-tight text-[#1c1c1e] leading-tight mt-0.5" id="heroJuevesCount">112 personas</div>
+              <div class="text-[11px] text-[#6e6e73] mt-0.5">
+                <span id="heroSoloJueves">31</span> solo jue · <span id="heroAmbosJue">81</span> en jue y vie
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-xl bg-[#1c1c1e] text-white flex items-center justify-center text-[11px] font-bold shrink-0">
+              J3
+            </div>
+          </div>
+
+          <div class="apple-inset p-3.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-[#8e8e93]">Viernes 4 Dic</div>
+              <div class="text-[22px] font-bold tracking-tight text-[#1c1c1e] leading-tight mt-0.5" id="heroViernesCount">136 personas</div>
+              <div class="text-[11px] text-[#6e6e73] mt-0.5">
+                <span id="heroSoloViernes">55</span> solo vie · <span id="heroAmbosVie">81</span> en jue y vie
+              </div>
+            </div>
+            <div class="w-8 h-8 rounded-xl bg-[#e5e5ea] text-[#1c1c1e] flex items-center justify-center text-[11px] font-bold shrink-0">
+              V4
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra proporcional separada entre Jueves y Viernes -->
+        <div class="w-full h-2 rounded-full bg-[#f2f2f7] overflow-hidden flex">
+          <div id="barJueves" class="h-full bg-[#1c1c1e] transition-all duration-300" style="width: 45%"></div>
+          <div id="barViernes" class="h-full bg-[#8e8e93] transition-all duration-300" style="width: 55%"></div>
+        </div>
+      </section>
+
+      <!-- Tarjeta media derecha (3 cols): Fechas del foro + total de boletos -->
+      <section class="md:col-span-3 apple-card p-6 flex flex-col justify-between min-h-[188px]">
+        <div>
+          <p class="text-[12px] text-[#8e8e93]">Foro Ciencia</p>
+          <div class="text-[32px] font-semibold tracking-tight text-[#1c1c1e] leading-tight mt-0.5">
+            Dic 3–4
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 pt-3 border-t border-black/[0.05]">
+          <div class="w-9 h-9 rounded-full bg-[#f2f2f7] flex items-center justify-center text-[12px] font-bold text-[#1c1c1e] shrink-0">
+            FIL
+          </div>
+          <div class="min-w-0">
+            <div id="cardBoletosNum" class="text-[13px] font-semibold text-[#1c1c1e] truncate">248 Boletos</div>
+            <div class="text-[11px] text-[#8e8e93] truncate">FIL Guadalajara</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- =====================================================================
+         FILA 3 (Réplica de la fila inferior: Lista izquierda + Columna derecha)
+         ===================================================================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Columna izquierda (6 cols): Lista de personas por día + botón flotante oscuro -->
+      <section class="lg:col-span-6 apple-card p-6 relative">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 id="listTitle" class="text-[16px] font-semibold tracking-tight text-[#1c1c1e]">Asistentes · Jueves</h2>
+          <div class="flex items-center gap-1.5">
+            <button id="tabBtnJueves" type="button" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer">
+              Jueves (<span id="countTabJueves">112</span>)
+            </button>
+            <button id="tabBtnViernes" type="button" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer">
+              Viernes (<span id="countTabViernes">136</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[12px] text-[#8e8e93] pb-2 border-b border-black/[0.05]">
+          <span>Registro confirmado</span>
+          <span id="listSubCount">112 personas</span>
+        </div>
+
+        <div id="attendeeListContainer" class="divide-y divide-black/[0.05] max-h-[340px] overflow-y-auto apple-scroll pr-1">
+          <!-- Filas de asistentes -->
+        </div>
+
+        <!-- Botón flotante oscuro inferior (estilo "Send request" de la referencia) -->
+        <div class="mt-4 pt-2 flex justify-center">
+          <button
+            id="btnDownloadExcelMain"
+            type="button"
+            class="inline-flex items-center gap-2.5 bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white text-[13px] font-semibold px-5 py-2.5 rounded-full shadow-lg transition cursor-pointer"
+          >
+            <span id="downloadBtnText">Descargar Excel (.xlsx)</span>
+            <span class="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[11px]">↓</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Columna derecha (6 cols): Gráfica superior + Dos tarjetas inferiores -->
+      <div class="lg:col-span-6 space-y-4">
+
+        <!-- Tarjeta derecha superior: Gráfica limpia de asistencia y modalidad -->
+        <section class="apple-card p-6">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-[15px] font-semibold tracking-tight text-[#1c1c1e]">Estadística por Día</h3>
+              <p class="text-[12px] text-[#8e8e93]">Distribución de registros y total por fecha</p>
+            </div>
+            <span id="chartTotalPill" class="text-[12px] font-semibold text-[#1c1c1e] bg-[#f5f5f7] px-3 py-1 rounded-full">
+              167 total
+            </span>
+          </div>
+
+          <div class="h-[175px] w-full">
+            <canvas id="mainChartCanvas"></canvas>
+          </div>
+        </section>
+
+        <!-- Fila inferior derecha: 2 tarjetas cuadradas/compactas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+          <!-- Tarjeta inferior izquierda: Duplicados / Revisión -->
+          <section class="apple-card p-5 flex flex-col justify-between min-h-[168px]">
+            <div class="text-center text-[11px] font-medium text-[#8e8e93]">Control de duplicados</div>
+
+            <div id="dupCardBody" class="text-center my-2">
+              <!-- Contenido dinámico del duplicado -->
+            </div>
+
+            <div id="dupDotsContainer" class="flex items-center justify-center gap-1.5 pt-1">
+              <!-- Puntos indicadores -->
+            </div>
+          </section>
+
+          <!-- Tarjeta inferior derecha: Acceso rápido a exportar / sincronizar -->
+          <section class="apple-card p-5 flex flex-col items-center justify-center text-center min-h-[168px]">
+            <div class="w-10 h-10 rounded-2xl bg-[#f2f2f7] flex items-center justify-center text-[13px] font-bold text-[#1c1c1e] mb-2">
+              XLS
+            </div>
+            <div class="text-[16px] font-semibold tracking-tight text-[#1c1c1e]">Libro Excel</div>
+            <button
+              id="btnExportFromTile"
+              type="button"
+              class="mt-2 text-[12px] font-semibold text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer"
+            >
+              Generar archivo (.xlsx)
+            </button>
+          </section>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- =======================================================================
+       MODAL PARA CONECTAR BASE DE DATOS EN VIVO (GOOGLE SHEETS / CSV / PEGAR)
+       ======================================================================= -->
+  <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 backdrop-blur-sm p-4">
+    <div class="apple-card w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto apple-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-[17px] font-semibold tracking-tight text-[#1c1c1e]">Conectar Base en Vivo</h3>
+          <p class="text-[12px] text-[#6e6e73]">Enlace CSV de Google Sheets, archivo o pegado directo.</p>
+        </div>
+        <button id="closeImportBtn" type="button" class="w-8 h-8 rounded-full bg-[#f2f2f7] hover:bg-[#e5e5ea] text-[13px] font-semibold text-[#1c1c1e] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-[#f5f5f7] mb-4">
+        <label for="sheetUrlInput" class="block text-[12px] font-semibold text-[#1c1c1e] mb-1">
+          URL de Google Sheets (CSV / Export)
+        </label>
+        <p class="text-[11px] text-[#6e6e73] mb-2">
+          Usa el enlace de tu <strong>Hoja de cálculo vinculada</strong> compartida como <em>Cualquier persona con el enlace</em> o publicada en CSV.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="sheetUrlInput"
+            type="url"
+            placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv&gid=0"
+            class="flex-1 rounded-xl bg-white px-3 py-2 text-[12px] text-[#1c1c1e] border border-black/[0.06] focus:outline-none"
+          />
+          <button
+            id="btnFetchUrl"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white text-[12px] font-semibold cursor-pointer shrink-0"
+          >
+            Conectar
+          </button>
+        </div>
+      </div>
+
+      <label class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#f5f5f7] hover:bg-[#ebebef] cursor-pointer transition mb-3">
+        <span class="text-[12px] font-medium text-[#1c1c1e]">Subir archivo .csv o .tsv</span>
+        <span class="text-[11px] font-semibold px-3 py-1 rounded-full bg-white text-[#1c1c1e]">Elegir</span>
+        <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+      </label>
+
+      <textarea
+        id="pasteDataTextarea"
+        rows="5"
+        placeholder="Pega aquí las filas copiadas directamente desde Google Sheets o Excel..."
+        class="w-full rounded-2xl bg-[#f5f5f7] p-3 text-[12px] text-[#1c1c1e] focus:outline-none mb-3 apple-scroll"
+      ></textarea>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          id="btnRestoreDefault"
+          type="button"
+          class="px-3.5 py-2 rounded-full bg-[#f2f2f7] hover:bg-[#e5e5ea] text-[12px] font-semibold text-[#6e6e73] cursor-pointer"
+        >
+          Restaurar 167 iniciales
+        </button>
+        <div class="flex items-center gap-2">
+          <button
+            id="btnLoadSample"
+            type="button"
+            class="px-3.5 py-2 rounded-full bg-[#f2f2f7] hover:bg-[#e5e5ea] text-[12px] font-semibold text-[#1c1c1e] cursor-pointer"
+          >
+            Cargar ejemplo
+          </button>
+          <button
+            id="btnApplyPaste"
+            type="button"
+            class="px-4 py-2 rounded-full bg-[#1c1c1e] hover:bg-[#2c2c2e] text-white text-[12px] font-semibold cursor-pointer"
+          >
+            Aplicar datos
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast discreto tipo Apple -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-full bg-[#1c1c1e] text-white text-[12px] font-medium shadow-xl">
+    <span id="toastMessage">Listo</span>
+  </div>
+
+  <script>
+    const RAW_DATA = [
+      ["26/11/2026 13:39:17","jimena.c1806@gmail.com","jimena.c1806@gmail.com","Jimena Cervantes","Jueves 3 de diciembre","Externo","",""],
+      ["27/11/2026 7:37:54","alonso.castillor@academicos.udg.mx","alonso.castillor@academicos.udg.mx","Alonso Castillo Ramírez","Jueves 3 de diciembre","Interno","",""],
+      ["27/11/2026 7:49:06","alejandra.ibarra@academicos.udg.mx","pinael@hotmail.com","Josefina Esquivias Lozano","Jueves 3 de diciembre","Externo","",""],
+      ["27/11/2026 11:20:47","javier.lasso7294@alumnos.udg.mx","javier.lasso7294@alumnos.udg.mx","Javier Lasso Saldaña","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["27/11/2026 11:22:25","michelle.coronado7986@alumnos.udg.mx","michelle.coronado7986@alumnos.udg.mx","Michelle Coronado Uranga","Jueves 3 de diciembre","UDG","Sí","Sí"],
+      ["27/11/2026 12:17:46","ricardo.berumen3350@alumnos.udg.mx","ricardo.berumen3350@alumnos.udg.mx","Ricardo Berumen Arellano ","Jueves 3 de diciembre","UDG","Sí","Sí"],
+      ["27/11/2026 14:09:20","jose.hernandez9589@academicos.udg.mx","jose.hernanandez9589@academicos.udg.mx","José de Jesús Nicolás Hernández Valenzuela","Jueves 3 de diciembre","UDG","Sí","Sí"],
+      ["29/11/2026 9:03:13","fatima.gutierrez2054@alumnos.udg.mx","Fatima.gutierrez2054@alumnos.udg.mx","Fátima Montserrat Gutiérrez Esparza","Jueves 3 de diciembre","UDG","Sí",""],
+      ["30/11/2026 13:10:08","jessica.cabrera7232@alumnos.udg.mx","jessica.cabrera7232@alumnos.udg.mx","Jessica Lizeth Cabrera De Anda ","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["30/11/2026 13:10:39","andrea.estrada5615@alumnos.udg.mx","andrea.estrada5615@alumnos.udg.mx","Andrea Estrada Palafox","Jueves 3 de diciembre","UDG","Sí",""],
+      ["30/11/2026 13:15:00","america.murillo@alumnos.udg.mx","america.murillo@alumnos.udg.mx","América Rubí Murillo Sañudo","Jueves 3 de diciembre","UDG","No","No"],
+      ["1/12/2026 9:16:24","lizeth.lopez4560@alumnos.udg.mx","Lizethalejandralopezfelix9@gmail.com ","Lizeth Alejandra Lopez Felix ","Jueves 3 de diciembre","UDG","No","No"],
+      ["1/12/2026 12:50:51","josue.carrillo@academicos.udg.mx","josue.carrillo@academicos.udg.mx","Francisco Josué Carrillo Ballesteros","Jueves 3 de diciembre","UDG","No","No"],
+      ["1/12/2026 13:06:05","beatriz.martin@academicos.udg.mx","beatriz.martin@academicos.udg.mx","Beatriz Teresita Martín Márquez","Jueves 3 de diciembre","UDG","Sí",""],
+      ["1/12/2026 13:32:30","mguadalupe.moreno@academicos.udg.mx","mguadalupe.moreno@academicos.udg.mx","María Guadalupe Moreno González","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["1/12/2026 13:34:52","antonio.czamora@academicos.udg.mx","antonio.czamora@academicos.udg.mx","Antonio Casillas Zamora ","Jueves 3 de diciembre","UDG","Sí",""],
+      ["1/12/2026 15:18:24","saira.villarreal@academicos.udg.mx","saira.villarreal@academicos.udg.mx","SAIRA NALLELI VILLARREAL VACA","Jueves 3 de diciembre","UDG","Sí",""],
+      ["1/12/2026 15:35:56","maria.mendez6918@alumnos.udg.mx","maria.mendez6919@alumnos.udg.mx","Maria Fernanda Méndez Hernández ","Jueves 3 de diciembre","UDG","",""],
+      ["1/12/2026 15:41:36","flavio.sandoval@academicos.udg.mx","Flavio.sandoval@academicos.udg.mx ","Flavio Sandoval García ","Jueves 3 de diciembre","UDG","Sí",""],
+      ["1/12/2026 16:05:09","nadhielii.alfaro@academicos.udg.mx","nadhielii.alfaro@academicos.udg.mx","Laura Nadhielii Alfaro Beracoechea","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["1/12/2026 16:12:12","ivan.meza5024@academicos.udg.mx","ivan.meza5024@academicos.udg.mx ","Ivan David Meza Canales","Jueves 3 de diciembre","UDG","Sí",""],
+      ["1/12/2026 16:24:09","brenda.arodriguez@alumnos.udg.mx","brenda.arodriguez@alumnos.udg.mx","Brenda Citlalli Alonso Rodríguez","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["1/12/2026 17:07:00","egla.bivian@academicos.udg.mx","egla.bivian@academicos.udg.mx","Egla Yareth Bivián Castro","Jueves 3 de diciembre","UDG","",""],
+      ["1/12/2026 20:09:57","katia.calderon4334@alumnos.udg.mx","katia.calderon4334@alumnos.udg.mx","Katia Gissel Calderón Jiménez ","Jueves 3 de diciembre","Externo","Sí","No"],
+      ["2/12/2026 8:23:32","armin.hernandez@academicos.udg.mx","armin.hernandez@academicos.udg.mx","ARMIN HERNANDEZ GORDILLO","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["2/12/2026 9:08:42","samariaosuna18@gmail.com","samariaosuna18@hmail.com","samaria osuna morales","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["24/11/2026 18:11:41","sonia.lopez@academicos.udg.mx","sonia.lopez@academicos.udg.mx","Sonia López Ruiz","Viernes 4 de diciembre","","",""],
+      ["24/11/2026 20:13:46","delrefugio.lopez@academicos.udg.mx","delrefugio.lopez@academicos.udg.mx","Ma. Del Refugio López Palomar ","Viernes 4 de diciembre","","",""],
+      ["24/11/2026 20:14:23","delrefugio.lopez@academicos.udg.mx","delrefugio.lopez@academicos.udg.mx","Ma. Del Refugio López Palomar ","Viernes 4 de diciembre","","",""],
+      ["24/11/2026 21:44:13","victor.gbecerra@academicos.udg.mx","victor.gbecerra@academicos.udg.mx","Víctor Hugo González Becerra","Jueves 3 de diciembre, Viernes 4 de diciembre","","",""],
+      ["25/11/2026 12:17:49","monica.urena@academicos.udg.mx","monica.urena@academicos.udg.mx ","Mónica Elisa Ureña Guerrero ","Jueves 3 de diciembre, Viernes 4 de diciembre","","",""],
+      ["25/11/2026 13:00:44","jose.torres5511@alumnos.udg.mx","jose.torres5511@alumnos.udg.mx","José Roberto Torres López","Viernes 4 de diciembre","","",""],
+      ["25/11/2026 17:14:39","ptrabajo311@gmail.com","ptrabajo311@gmail.com","Alma Alejandra Guzmán Gómez","Jueves 3 de diciembre, Viernes 4 de diciembre","Externo","",""],
+      ["25/11/2026 17:28:10","helena.guzman5699@alumnos.udg.mx","helena.guzman5699@alumnos.udg.mx","Helena Guzmán Gómez","Jueves 3 de diciembre, Viernes 4 de diciembre","Interno","",""],
+      ["26/11/2026 9:31:23","mikerbtmyc@gmail.com","mikerbtmyc@gmail.com","Miguel Ernesto Rubio Vargas","Viernes 4 de diciembre","Externo","",""],
+      ["26/11/2026 9:33:01","sapristimusic@gmail.com","sapristimusic@gmail.com","Alma Isabel Gonzalez Perez ","Viernes 4 de diciembre","Externo","",""],
+      ["26/11/2026 12:15:21","arroyo.juan@academicos.udg.mx","arroyo.juan@academicos.udg.mx","Juan Ignacio Arroyo Verástegui ","Jueves 3 de diciembre, Viernes 4 de diciembre","Interno","",""],
+      ["26/11/2026 15:08:56","karina.garcia8318@alumnos.udg.mx","karina.garcia8318@alumnos.udg.mx","Karina García Rodríguez","Jueves 3 de diciembre, Viernes 4 de diciembre","Interno","",""],
+      ["26/11/2026 16:17:46","napoles.llarena@gmail.com","napoles.llarena@gmail.com","Tanairy Napoles Llarena","Jueves 3 de diciembre, Viernes 4 de diciembre","Externo","",""],
+      ["26/11/2026 16:46:12","ruth.medina@academicos.udg.mx","ruth.medina3987@alumnos.udg.mx","Ruth Medina Flores","Viernes 4 de diciembre","Interno","",""],
+      ["26/11/2026 17:24:21","starpepe90@gmail.com","cfluna@ingusa.com.mx","Carlos Luna Garcia ","Jueves 3 de diciembre, Viernes 4 de diciembre","Interno","",""],
+      ["27/11/2026 7:31:23","isela.martinez3274@alumnos.udg.mx","isela.martinez3274@alumnos.udg.mx","ISELA MARISOL MARTINEZ LEPE","Viernes 4 de diciembre","Interno","",""],
+      ["27/11/2026 9:15:20","rebeca.isaac@udg.mx","rebeca.isaac@udg.mx","Rebeca Isaac Virgen ","Jueves 3 de diciembre, Viernes 4 de diciembre","Interno","",""],
+      ["27/11/2026 12:33:06","nancy.arana@academicos.udg.mx","nancy.arana@academicos.udg.mx","Nancy Arana Daniel","Ambos días (3 y 4 de diciembre)","UDG","No","Sí"],
+      ["27/11/2026 12:41:41","javier.lopez@academicos.udg.mx","javier.lopez@academicos.udg.mx","LUIS JAVIER LOPEZ REYES ","Viernes 4 de diciembre","UDG","",""],
+      ["27/11/2026 12:43:31","larisa.lara@academicos.udg.mx","larisa.lara@academicos.udg.mx","Larisa Elizabeth Lara Ramírez ","Viernes 4 de diciembre","UDG","",""],
+      ["27/11/2026 13:01:44","norma.gonzalez0203@academicos.udg.mx","norma.montoya@cunorte.udg.mx","Norma Guadalupe González Montoya ","Viernes 4 de diciembre","UDG","",""],
+      ["27/11/2026 13:05:23","hector.sevilla@academicos.udg.mx","hector.sevilla@academicos.udg.mx","Penélope Haro","Viernes 4 de diciembre","Externo","",""],
+      ["27/11/2026 13:27:12","mario.ruz@academicos.udg.mx","mario.ruz@academicos.udg.mx","Mario Antonio Ruz Canul","Ambos días (3 y 4 de diciembre)","UDG","Sí","Sí"],
+      ["27/11/2026 13:53:52","departamento.exactas@administrativos.udg.mx","jesus.sescoboza@academicos.udg.mx","Jesus Ricardo Sevilla Escoboza","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["27/11/2026 13:57:06","division.cultura@lagos.udg.mx","jorge.hcontreras@academicos.udg.mx","Jorge Hernández Contreras","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["27/11/2026 15:20:52","emilio.barajas0176@alumnos.udg.mx","emilio.barajas0176@alumnos.udg.mx","Emilio Barajas González","Ambos días (3 y 4 de diciembre)","UDG","Sí","Sí"],
+      ["27/11/2026 15:23:40","cristina.padilla@academicos.udg.mx","cristina.padilla@academicos.udg.mx","María Cristina Padilla Becerra","Ambos días (3 y 4 de diciembre)","UDG","No","Sí"],
+      ["27/11/2026 19:37:17","claudialm@academicos.udg.mx","claudialm@academicos.udg.mx","Claudia Alejandra López de la Madrid ","Viernes 4 de diciembre","UDG","",""],
+      ["27/11/2026 19:54:53","ana.gutierrez5429@alumnos.udg.mx","ana.gutierrez5429@alumnos.udg.mx","Ana Gabriela Gutierrez Gomez ","Viernes 4 de diciembre","UDG","",""],
+      ["28/11/2026 0:10:33","eviviana.pereira@gmail.com","eviviana.pereira@gmail.com","Edith Viviana de Lemos Alvares Pereira","Viernes 4 de diciembre","Externo","",""],
+      ["28/11/2026 0:13:23","edithxiomara@gmail.com","edithxiomara@gmail.com","Edgar Teixeira de Lemos Alvares Pereira","Viernes 4 de diciembre","Externo","",""],
+      ["28/11/2026 7:39:04","miriam.bueno@academicos.udg.mx","ruthmyriamtop@hotmail.com","Miriam Ruth Bueno Topete","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["28/11/2026 9:58:54","marisela.amex@gmail.com","marisela.amex@gmail.com","Marisela Pérez ","Ambos días (3 y 4 de diciembre)","Externo","Sí","No"],
+      ["28/11/2026 11:12:59","frida.lopez0263@alumnos.udg.mx","frida.lopez0263@alumnos.udg.mx","Frida Valentina López Moreno ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["28/11/2026 12:52:16","georgina.rangel@academicos.udg.mx","georgina.rangel@academicos.udg.mx","Georgina Rangel González","Viernes 4 de diciembre","UDG","",""],
+      ["28/11/2026 15:18:54","mikerbtmyc@gmail.com","mikerbtmyc@gmail.com","Miguel Ernesto Rubio Vargas ","Viernes 4 de diciembre","Externo","",""],
+      ["28/11/2026 15:24:16","zuris.nut@gmail.com","zuris_nut@hotmail.com","Zurisadai Sanchez Barrera","Viernes 4 de diciembre","Externo","",""],
+      ["28/11/2026 19:13:45","camila.suarez9242@alumnos.udg.mx","camila.suarez9242@alumnos.udg.mx","Camila Suárez Cruz ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["28/11/2026 21:02:19","leonardo.lsoto@gmail.com","leonardo.lsoto@gmail.com ","JESUS LEONARDO SOTO SUMUANO","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["28/11/2026 21:31:49","martha.orozco@academicos.udg.mx","Martha.orozco@academicos.udg.mxm","Martha Georgina Orozco Medina ","Viernes 4 de diciembre","UDG","",""],
+      ["29/11/2026 0:23:45","alamotechanddesign@gmail.com","alamotechanddesign@gmail.com","Jesus Alonso Delgadillo Vazquez","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["29/11/2026 9:50:55","orlando@ite.edu.mx","orlando@ite.edu.mx","Orlando Jaime Torres ","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["29/11/2026 10:27:56","melanie.rodriguez0299@alumnos.udg.mx","melanie.rodriguez0299@alumnos.udg.mx","Melanie  Rodriguez Sandoval","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["29/11/2026 21:30:57","jocelyn.cabrales@academicos.udg.mx","jocelyn.cabrales@academicos.udg.mx","JOCELYN AHTZIRI CABRALES LOZANO ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["30/11/2026 9:52:11","sibely1951@gmail.com","sibely_6217@hotmailcom","sibely fernanda Gonzalez Ramirez ","Ambos días (3 y 4 de diciembre)","Externo","Sí","No"],
+      ["30/11/2026 9:53:01","luis.ecastillo@academicos.udg.mx","luis.ecastillo@academicos.udg.mx","Luis Manuel Espinosa Castillo","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 11:50:28","secpart@cucei.udg.mx","secpart@cucei.udg.mx","MARCO ANTONIO PÉREZ CISNEROS","Ambos días (3 y 4 de diciembre)","UDG","No",""],
+      ["30/11/2026 12:09:48","luismtz.correo@gmail.com","luismtza@proton.me","Luis Armando Martínez Arriaga","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 12:25:52","azucena.vences4609@alumnos.udg.mx","azucena.vences4609@alumnos.udg.mx","Azucena Berenice Vences Casillas ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 13:08:04","areli.delacruz5618@alumnos.udg.mx","Areli.delacruz5618@alumnos.udg.mx","Areli Yamileth de la Cruz Avalos ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 13:08:11","aurora.rosales@alumnos.udg.mx","aurorarosaleshdz@gmail.com","Aurora Guadalupe Rosales Hernández ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 13:46:14","diana.hcorona@academicos.udg.mx","diana.hcorona@academicos.udg.mx","Diana Mercedes Hernández Corona ","Ambos días (3 y 4 de diciembre)","UDG","",""],
+      ["30/11/2026 13:53:39","rocio.garibay5223@alumnos.udg.mx","rocio.garibay5223@alumnos.udg.mx","Rocio Aracely Garibay Arce ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["30/11/2026 14:56:46","nallely.diaz7067@alumnos.udg.mx","nallely.diaz7067@alumnos.udg.mx","Nallely Guadalupe Díaz Zarate","Viernes 4 de diciembre","UDG","",""],
+      ["30/11/2026 15:50:06","fsg23jalisco@gmail.com","Fsg23jalisco@gmail.com","Fernando soto garcia","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["30/11/2026 22:04:29","izabelljuarez@gmail.com","izabelljuarez@gmail.com","Karen Isabel Juárez Rodríguez ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 11:15:27","maria.perez1994@alumnos.udg.mx","maria.perez1994@alumnos.udg.mx","María Jesús Perez Guillen ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 12:18:12","santiago.maya0680@alumnos.udg.mx","santiago.maya0680@alumnos.udg.mx","Maya Nolasco Santiago de Jesús ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 12:50:22","santiago.maya0680@alumnos.udg.mx","santiago.maya0680@alumnos.udg.mx","Maya Nolasco Santiago de Jesús ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 13:00:17","jose.churtado@academicos.udg.mx","jose.churtado@academicos.udg.mx","José Luis Chávez Hurtado ","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["1/12/2026 13:05:29","diana.martinez@academicos.udg.mx","diana.martinez@academicos.udg.mx","Diana Emilia Martínez Fernández ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 13:10:47","monica.hislas@academicos.udg.mx","monica.hislas@academicos.udg.mx","Mónica Hernández Islas","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 13:11:58","cesar.ggarcia@academicos.udg.mx","cesar.ggarcia@academicos.udg.mx","César Alejandro García García","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["1/12/2026 13:14:27","gabriela.gonzalez@academicos.udg.mx","gabriela.gonzalez@academicos.udg.mx","Ana Gabriela González Gutiérrez","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 13:18:18","rolando.castaneda@academicos.udg.mx","rolando.castaneda@academicos.udg.mx","Rolando Castañeda Arellano","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["1/12/2026 13:21:07","luisa.mendoza@academicos.udg.mx","luisa.mendoza@academicos.udg.mx","María Luisa Mendoza Magaña","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 13:21:42","efren.hernandez@academicos.udg.mx","efren.hernandez@academicos.udg.mx","EFREN HERNANDEZ ALVAREZ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 13:25:06","marco.chavez@cugdl.udg.mx","Marco.Chavez@cugdl.udg.mx","Marco Antonio Chávez Aguayo","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["1/12/2026 13:26:54","garcia.torales@academicos.udg.mx","garcia.torales@academicos.udg.mx","Guillermo García Torales","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 13:42:56","cesar.sedano@academicos.udg.mx","cesar.sedano@academicos.udg.mx","CESAR SEDANO DE LA ROSA","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 13:50:39","benito.ramirez@academicos.udg.mx","benito.ramirez@academicos.udg.mx","Benito Ramírez Martínez","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 13:56:45","sandra.rubio@udg.mx","sandra.rubio@udg.mx","Sandra Margarita Rubio Avila","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 14:05:00","maria.drenteria@academicos.udg.mx","maria.drenteria@academicos.udg.mx","María Guadalupe Díaz Rentería","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 14:05:35","charlygutz@gmail.com","charlygutz@gmail.com","CARLOS GUTIERREZ CHAVEZ ","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["1/12/2026 14:14:21","eduardo.quintana@academicos.udg.mx","eduardo.quintana@academicos.udg.mx","Eduardo Quintana Salazar","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 14:29:52","antonio.mejia@academicos.udg.mx","antonio.mejia@academicos.udg.mx","Jorge Antonio Mejía Rodríguez","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 15:03:37","misaelsan.sanchez@gmail.com","Misaelsan.sanchez@gmail.com","Misael Sánchez Párez ","Viernes 4 de diciembre","Externo","",""],
+      ["1/12/2026 15:14:46","yury.rodriguez@academicos.udg.mx","yury.rodriguez@academicos.udg.mx","Yury Rodríguez Yáñez ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 15:15:25","benito.minjarez@academicos.udg.mx","benito.minjarez@academicos.udg.mx","Benito Donato Minjarez Vega","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 15:15:59","karlos.espinoza@academicos.udg.mx","karlos.espinoza@academicos.udg.mx","Karlos Emmanuel Espinoza Ramos","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 15:18:12","javier.morales@academicos.udg.mx","javier.morales@academicos.udg.mx","José Javier Morales Núñez","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 15:31:23","angelica.navarro@academicos.udg.mx","angelica.navarro@academicos.udg.mx","Angélica Navarro Ochoa","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 15:55:20","ivan.balderas@academicos.udg.mx","ivan.balderas@academicos.udg.mx","Ivan Balderas Leon","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 16:12:01","lazaro.chavez@udgvirtual.udg.mx","lazaro.chavez@cugdl.udg.mx","Lázaro Marcos Chávez Aceves","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 16:12:52","nancy.rzanabria@academicos.udg.mx","nancy.rzanabria@academicos.udg.mx","Nancy Fabiola Ramírez Zanabria","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 16:24:50","mariaf.yaneza@academicos.udg.mx","mariaf.yaneza@academicos.udg.mx","María Fernanda Yáñez Acosta","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 16:26:09","carlos.colorado@gmail.com","Carlos.colorado@gmail.con","Carlos Colorado","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["1/12/2026 16:43:40","domingov@cucsur.udg.mx","domingov@cucsur.udg.mx","DOMINGO VELÁZQUEZ PÉREZ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 16:44:01","claudia.chan@academicos.udg.mx","claudia.chan@academicos.udg.mx ","ELSY CLAUDIA CHAN GAMBOA","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 16:46:31","margarita.cid@academicos.udg.mx","jaimegutierrez45@gmail.com","Jaime Gutiérrez Chávez","Ambos días (3 y 4 de diciembre)","Externo","Sí","No"],
+      ["1/12/2026 16:47:15","margarita.cid@academicos.udg.mx","jaimegutierrez45@gmail.com","Carlos Gutiérrez Chávez","Ambos días (3 y 4 de diciembre)","Externo","Sí","No"],
+      ["1/12/2026 17:23:45","soledad.sandoval@academicos.udg.mx","soledad.sandoval@academicos.udg.mx","Ana Soledad Sandoval Rodríguez","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 17:33:32","paulina.limon@cucsur.udg.mx","paulina.limon@cucsur.udg.mx","Martha Paulina Limon Trinidad","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 17:46:33","gemma.cnunez@academicos.udg.mx","Gemma.cnunez@academicos.udg.mx","Gemma Alejandra Corona Núñez ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 17:47:40","rosario.corona@jaliscoedu.mx","Rosario.corona@jaliscoedu.mx","Rosario Belem Corona Núñez ","Viernes 4 de diciembre","Externo","",""],
+      ["1/12/2026 17:48:30","gemmaalejandra93@gmail.com","gemmaale@hotmail.com","Joselyn Ariam Soltero Corona","Viernes 4 de diciembre","Externo","",""],
+      ["1/12/2026 18:13:18","mariofm@cucsur.udg.mx","mariofm@cucsur.udg.mx","Mario Alberto Flores Medina","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 18:29:39","guillermo.yanowsky@academicos.udg.mx","guillermo.yanowsky@academicos.udg.mx","GUILLERMO YANOWSKY REYES","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 18:30:44","edith.ruiz@cugdl.udg.mx","Edith.ruiz@cugdl.udg.mx","Edith Ines Ruiz Aguirre","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 18:34:30","lucila.arias@academicos.udg.mx","lucila.arias@academicos.udg.mx","Lucila del Carmen Arias Patiño","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 18:41:40","paulina.limon@cucsur.udg.mx","paulina.limon@cucsur.udg.mx","Martha Paulina Limon Trinidad","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 19:47:21","livier.siordia2971@alumnos.udg.mx","livier.siordia2791@alumnos.udg.mx","Livier Alejandra Siordia González ","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 20:11:40","ana.jmeza@academicos.udg.mx","ana.jmeza@academicos.udg.mx","Ana Rosa Jiménez Meza","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 20:14:56","alarios@cualtos.udg.mx","alarios@cualtos.udg.mx","Alejandro Pérez Larios","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 20:34:16","materesamartinez408@gmail.com","mtmartinez54@hotmail.com","MARIA TERESA GUADALUPE MARTINEZ GONZALEZ","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 21:36:38","emilia.santibanez@umich.mx","emilia.santibanez@umich.mx","Rosa Emilia Santibáñez Alquicira","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 21:53:36","margarita.contreras@code3scribe.ai","margarita.contreras@code3scribe.ai","Margarita Contreras Ceja","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["1/12/2026 22:07:31","axel.orozco@academicos.udg.mx","axel.orozco@academicos.udg.mx","Axel Francisco Orozco Torres","Viernes 4 de diciembre","UDG","",""],
+      ["1/12/2026 23:07:12","jpadilla@cucba.udg.mx","jpadilla@cucba.udg.mx","JOSE MIGUEL PADILLA GARCIA","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["1/12/2026 23:16:33","netzahualpilli.dfigueroa@academicos.udg.mx","netzahualpilli.dfigueroa@academicos.udg.mx","Netzahualpilli Delgado Figueroa","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["1/12/2026 23:36:04","margarita.contreras@code3scribe.ai","margarita.contreras@code3scribe.ai","Margarita Contreras Ceja","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["1/12/2026 23:49:56","jmanuel.garcia@udgvirtual.udg.mx","jmgs.udgv@outlook.com","Juan Manuel García Sánchez","Ambos días (3 y 4 de diciembre)","UDG","No","No"],
+      ["2/12/2026 8:28:40","mcarranza@cualtos.udg.mx","mcarranza@cualtos.udg.mx","María del Rocío Carranza Alcántar","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 8:43:23","ajimenez@cualtos.udg.mx","ajimenez@cualtos.udg.mx","Alma Azucena Jimenez Padilla ","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 8:54:26","auria.jimenez@academicos.udg.mx","auria.jimenez@academicos.udg.mx","Auria Lucia Jiménez Gutiérrez","Ambos días (3 y 4 de diciembre)","UDG","",""],
+      ["2/12/2026 10:09:23","ernesto.ortiz@salud.gob.mx","ernesto.ortiz@salud.gob.mx","Ernesto Ortiz Yescas","Viernes 4 de diciembre","Externo","",""],
+      ["2/12/2026 10:30:38","cislas@cualtos.udg.mx","cislas@cualtos.udg.mx","Claudia Islas Torres","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 11:23:29","jmanuel.guzman@academicos.udg.mx","jmanuel.guzman@academicos.udg.mx","Juan Manuel Guzman Flores","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["2/12/2026 11:47:19","mikerbtmyc@gmail.com","mikerubio3000@hotmail.com","Miguel Ernesto Rubio Vargas","Viernes 4 de diciembre","Externo","",""],
+      ["2/12/2026 12:09:20","enrique.romo@academicos.udg.mx","enrique.romo@academicos.udg.mx","Luis Enrique Romo González","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 12:20:19","emmanuel.garcia@academicos.udg.mx","emmanuel.garcia@academicos.udg.mx","Ricardo Emmanuel García Manzo","Jueves 3 de diciembre","UDG","No","No"],
+      ["2/12/2026 12:28:56","sergio.villasenor@academicos.udg.mx","sergio.villasenor@academicos.udg.mx","Sergio Javier Villaseñor Bayardo","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 12:30:41","guadalupe.munguia95@academicos.udg.mx","guadalupe.munguia95@academicos.udg.mx","Guadalupe Munguía Lino","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 12:53:03","humberto.ortega@academicos.udg.mx","humberto.ortega@academicos.udg.mx","Humberto Ortega Villaseñor","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 13:08:48","gabriela.gonzalez@academicos.udg.mx","eduardo.chagoya.b@gmail.com ","Eduardo Chagoya Bello","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["2/12/2026 13:15:57","oscar.blanco@academicos.udg.mx","oscar.blanco@academicos.udg.mx","Oscar Blanco Alonso","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["2/12/2026 13:19:13","jose.bcarranza@academicos.udg.mx","Jose.bcarranza@academicos.udg.mx","José Luis David Bonilla Carranza ","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 13:19:27","robin.conchas@academicos.udg.mx","robin.conchas@academicos.udg.mx","Robin Fernando Conchas Cedano","Jueves 3 de diciembre","UDG","Sí",""],
+      ["2/12/2026 13:45:42","marisela.amex@gmail.com","marisela.amex@gmail.com","Miguel Rubio Vargas ","Ambos días (3 y 4 de diciembre)","Externo","Sí","No"],
+      ["2/12/2026 13:48:08","mmusicare@gmail.com","mmusicare@gmail.com","Alma Isabel González ","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["2/12/2026 13:52:41","laura.rivera@academicos.udg.mx","laura.rivera@academicos.udg.mx","Laura Patricia Rivera Reséndiz","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["2/12/2026 14:02:02","humberto.solorzano2562@alumnos.udg.mx","humberto.solorzano2562@alumnos.udg.mx","Humberto Solórzano Castellanos ","Jueves 3 de diciembre","UDG","Sí",""],
+      ["2/12/2026 14:03:17","andrea.estrada4859@alumnos.udg.mx","andrea.estrada4859@alumnos.udg.mx","Andrea Lisette Estrada Gutierrez","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 14:07:31","jramirez4997@gmail.com","jramirez4997@gmail.com","Juan Manuel Cano Ramírez","Ambos días (3 y 4 de diciembre)","Externo","Sí",""],
+      ["2/12/2026 14:09:41","miriam.orozco@alumnos.udg.mx","miriam.orozco@alumnos.udg.mx","Miriam de Lourdes Orozco Rangel","Jueves 3 de diciembre","UDG","Sí","No"],
+      ["2/12/2026 14:09:53","ingrid.navarro8672@alumnos.udg.mx","ingrid.navarro8672@alumnos.udg.mx","Ingrid Navarro Fernández ","Jueves 3 de diciembre","UDG","Sí",""],
+      ["2/12/2026 14:10:38","monica.villa8625@alumnos.udg.mx","monica.villa8625@alumnos.udg.mx","Mónica Yareli Villa Arteaga","Viernes 4 de diciembre","UDG","",""],
+      ["2/12/2026 14:21:00","uposg@cucei.udg.mx","uposg@cucei.udg.mx","Margarita Cid Hernández ","Ambos días (3 y 4 de diciembre)","UDG","Sí","No"],
+      ["2/12/2026 14:27:02","rodolfo.fierro0506@alumnos.udg.mx","rodolfo.fierro0506@alumnos.udg.mx","Rodolfo Fierro Lopez","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["2/12/2026 14:34:25","jose.zumaya1047@alumnos.udg.mx","jose.zumaya1047@alumnos.udg.mx","JOSÉ ÁNGEL ZUMAYA MENDOZA","Ambos días (3 y 4 de diciembre)","UDG","Sí",""],
+      ["2/12/2026 14:45:47","liliana.medina5765@alumnos.udg.mx","liliana.medina5765@alumnos.udg.mx","Liliana Raquel Medina zermeño","Ambos días (3 y 4 de diciembre)","UDG","Sí",""]
+    ];
+
+    const STORAGE_KEY_URL = 'foro_udg_2026_sheet_url_v1';
+    const STORAGE_KEY_ROWS = 'foro_udg_2026_rows_v1';
+    const STORAGE_KEY_SOURCE = 'foro_udg_2026_source_v1';
+    const STORAGE_KEY_AUTOCONNECT_DISABLED = 'foro_udg_2026_autoconnect_off_v1';
+    // ID de la hoja de cálculo vinculada al registro del Foro Ciencia UDG 2026
+    const DEFAULT_SHEET_ID = '168sADCB0ZidHhzhbqACpds4Q8ogUziUNuAcxyfl5AKw';
+
+    function normalizeText(str) {
+      return (str || '')
+        .toString()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function getInitials(name) {
+      const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return 'AS';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function normalizeConf(val) {
+      const clean = normalizeText(val);
+      if (!clean || clean === '—' || clean === '-') return '—';
+      if (clean === 'si' || clean === 'sí' || clean.startsWith('si ')) return 'Sí';
+      if (clean === 'no' || clean.startsWith('no ')) return 'No';
+      return val.trim();
+    }
+
+    function processRecords(raw) {
+      const seenExactKeys = new Set();
+      const nameCounts = new Map();
+
+      raw.forEach((row) => {
+        const normName = normalizeText(row[3] || '');
+        if (normName) {
+          nameCounts.set(normName, (nameCounts.get(normName) || 0) + 1);
+        }
+      });
+
+      return raw.map((row, idx) => {
+        const [timestamp, emailCuenta, emailContacto, nombre, diasRaw, adsRaw, conf1, conf2] = row;
+        const normDias = normalizeText(diasRaw);
+        const mentionsJueves = normDias.includes('jueves') || /\b3\b/.test(normDias);
+        const mentionsViernes = normDias.includes('viernes') || /\b4\b/.test(normDias);
+        const mentionsAmbos = normDias.includes('ambos');
+
+        let modalidad = 'Jueves / Viernes';
+        let vaJueves = false;
+        let vaViernes = false;
+
+        if (mentionsAmbos || (mentionsJueves && mentionsViernes)) {
+          modalidad = 'Jueves / Viernes';
+          vaJueves = true;
+          vaViernes = true;
+        } else if (mentionsJueves) {
+          modalidad = 'Solo Jueves';
+          vaJueves = true;
+          vaViernes = false;
+        } else if (mentionsViernes) {
+          modalidad = 'Solo Viernes';
+          vaJueves = false;
+          vaViernes = true;
+        } else {
+          modalidad = 'Jueves / Viernes';
+          vaJueves = true;
+          vaViernes = true;
+        }
+
+        const normAds = normalizeText(adsRaw);
+        let adscripcion = 'Sin especificar';
+        if (normAds.includes('udg') || normAds.includes('interno') || normAds.includes('academico') || normAds.includes('alumno') || normAds.includes('administrativo')) {
+          adscripcion = 'UDG';
+        } else if (normAds.includes('externo')) {
+          adscripcion = 'Externo';
+        }
+
+        const normName = normalizeText(nombre);
+        const normEmail = normalizeText(emailCuenta || emailContacto);
+        const exactKey = `${normName}||${normEmail}`;
+
+        let estadoDuplicado = 'Único';
+        if (seenExactKeys.has(exactKey)) {
+          estadoDuplicado = 'Duplicado exacto';
+        } else {
+          seenExactKeys.add(exactKey);
+          if ((nameCounts.get(normName) || 0) > 1) {
+            estadoDuplicado = 'Posible duplicado';
+          }
+        }
+
+        return {
+          id: idx + 1,
+          timestamp: (timestamp || '').trim(),
+          emailCuenta: (emailCuenta || '').trim(),
+          emailContacto: (emailContacto || emailCuenta || '').trim(),
+          nombre: (nombre || '').trim(),
+          initials: getInitials(nombre),
+          diasRaw: (diasRaw || '').trim(),
+          modalidad,
+          vaJueves,
+          vaViernes,
+          adscripcion,
+          conf1: normalizeConf(conf1),
+          conf2: normalizeConf(conf2),
+          estadoDuplicado,
+          isExactDuplicate: estadoDuplicado === 'Duplicado exacto',
+          isAnyDuplicate: estadoDuplicado !== 'Único'
+        };
+      });
+    }
+
+    let ALL_RECORDS = processRecords(RAW_DATA);
+    let DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+
+    let state = {
+      excludeExactDuplicates: false,
+      activeTab: 'jueves',
+      topSegment: 'dias',
+      searchQuery: '',
+      dupSlideIndex: 0,
+      connectedUrl: '',
+      sourceLabel: 'Corte local',
+      liveTimerId: null,
+      knownKeys: new Set(),
+      initializedBaseline: false
+    };
+
+    let mainChart = null;
+    let toastTimer = null;
+    let audioCtx = null;
+
+    function playSoftChime() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } catch (_) {}
+    }
+
+    function getRecordFingerprint(r) {
+      return `${normalizeText(r.timestamp)}||${normalizeText(r.nombre)}||${normalizeText(r.emailCuenta || r.emailContacto)}||${normalizeText(r.diasRaw)}`;
+    }
+
+    function notifyNewRegistrations(newList) {
+      if (!Array.isArray(newList) || newList.length === 0) return;
+      const alertBox = document.getElementById('newRegistrationAlert');
+      const alertText = document.getElementById('newRegistrationText');
+      if (newList.length === 1) {
+        const person = newList[0];
+        const dias = [person.vaJueves ? 'Jueves' : '', person.vaViernes ? 'Viernes' : ''].filter(Boolean).join(' y ');
+        alertText.textContent = `Nuevo registro: ${person.nombre} (${dias})`;
+      } else {
+        alertText.textContent = `${newList.length} nuevos registros recibidos en tu hoja`;
+      }
+      alertBox.classList.remove('hidden');
+      alertBox.classList.add('flex');
+      playSoftChime();
+      showToast(newList.length === 1 ? `Nuevo registro: ${newList[0].nombre}` : `+${newList.length} nuevos registros`);
+    }
+
+    function syncRecordsWithAlert(records, { allowAlert = true } = {}) {
+      const currentKeys = new Set(records.map(getRecordFingerprint));
+      if (!state.initializedBaseline) {
+        state.knownKeys = currentKeys;
+        state.initializedBaseline = true;
+        return [];
+      }
+      const newlyAdded = records.filter(r => !state.knownKeys.has(getRecordFingerprint(r)));
+      state.knownKeys = currentKeys;
+      if (allowAlert && newlyAdded.length > 0) {
+        notifyNewRegistrations(newlyAdded);
+      }
+      return newlyAdded;
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 3200);
+    }
+
+    function updateConnectionBadge() {
+      const dot = document.getElementById('connectionDot');
+      const label = document.getElementById('connectionLabel');
+      const refreshBtn = document.getElementById('btnRefreshConnectedUrl');
+      label.textContent = state.sourceLabel;
+
+      if (state.connectedUrl) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        refreshBtn.classList.remove('hidden');
+        refreshBtn.classList.add('inline-flex');
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        refreshBtn.classList.add('hidden');
+        refreshBtn.classList.remove('inline-flex');
+      }
+    }
+
+    function getActiveRecords() {
+      return state.excludeExactDuplicates
+        ? ALL_RECORDS.filter(r => !r.isExactDuplicate)
+        : ALL_RECORDS;
+    }
+
+    function computeMetrics(records) {
+      const soloJueves = records.filter(r => r.vaJueves && !r.vaViernes).length;
+      const soloViernes = records.filter(r => r.vaViernes && !r.vaJueves).length;
+      const enAmbosDias = records.filter(r => r.vaJueves && r.vaViernes).length;
+
+      const totalJueves = records.filter(r => r.vaJueves).length;
+      const totalViernes = records.filter(r => r.vaViernes).length;
+      const totalBoletos = totalJueves + totalViernes;
+
+      const udgCount = records.filter(r => r.adscripcion === 'UDG').length;
+      const externoCount = records.filter(r => r.adscripcion === 'Externo').length;
+
+      const conf1Si = records.filter(r => r.conf1 === 'Sí').length;
+      const conf2Si = records.filter(r => r.conf2 === 'Sí').length;
+
+      return {
+        totalRecords: records.length,
+        soloJueves,
+        soloViernes,
+        enAmbosDias,
+        totalJueves,
+        totalViernes,
+        totalBoletos,
+        udgCount,
+        externoCount,
+        conf1Si,
+        conf2Si
+      };
+    }
+
+    function updateTopSegment() {
+      const m = computeMetrics(getActiveRecords());
+      const pill = document.getElementById('topSegmentPill');
+      const btnDias = document.getElementById('segTabDias');
+      const btnConfs = document.getElementById('segTabConfs');
+      const subtitle = document.getElementById('topSegmentSubtitle');
+      const container = document.getElementById('topSegmentContent');
+
+      if (state.topSegment === 'dias') {
+        pill.style.transform = 'translateX(0%)';
+        btnDias.className = 'segmented-btn text-[#1c1c1e]';
+        btnConfs.className = 'segmented-btn text-[#6e6e73]';
+        subtitle.textContent = 'Jueves vs. Viernes';
+
+        container.innerHTML = `
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-medium text-[#1c1c1e]">Jueves 3 de diciembre</span>
+            <span class="font-bold text-[#1c1c1e]">${m.totalJueves}</span>
+          </div>
+          <div class="flex items-center justify-between text-[13px]">
+            <span class="font-medium text-[#1c1c1e]">Viernes 4 de diciembre</span>
+            <span class="font-bold text-[#1c1c1e]">${m.totalViernes}</span>
+          </div>
+        `;
+      } else {
+        pill.style.transform = 'translateX(100%)';
+        btnDias.className = 'segmented-btn text-[#6e6e73]';
+        btnConfs.className = 'segmented-btn text-[#1c1c1e]';
+        subtitle.textContent = 'Cupos y adscripción';
+
+        container.innerHTML = `
+          <div class="flex items-center justify-between text-[12px]">
+            <span class="text-[#3a3a3c]">Magistral 1 (Dr. Sebastiani)</span>
+            <span class="font-bold text-[#1c1c1e]">${m.conf1Si}/65</span>
+          </div>
+          <div class="flex items-center justify-between text-[12px]">
+            <span class="text-[#3a3a3c]">UDG (${m.udgCount}) · Externos (${m.externoCount})</span>
+            <span class="font-bold text-[#1c1c1e]">M2: ${m.conf2Si}/65</span>
+          </div>
+        `;
+      }
+    }
+
+    function updateAttendeeList() {
+      const records = getActiveRecords();
+      const q = normalizeText(state.searchQuery);
+
+      const filtered = records.filter(r => {
+        const matchesDay = state.activeTab === 'jueves' ? r.vaJueves : r.vaViernes;
+        if (!matchesDay) return false;
+        if (!q) return true;
+        return (
+          normalizeText(r.nombre).includes(q) ||
+          normalizeText(r.emailCuenta).includes(q) ||
+          normalizeText(r.emailContacto).includes(q) ||
+          normalizeText(r.modalidad).includes(q)
+        );
+      });
+
+      const isJue = state.activeTab === 'jueves';
+      document.getElementById('listTitle').textContent = isJue ? 'Asistentes · Jueves' : 'Asistentes · Viernes';
+      document.getElementById('listSubCount').textContent = `${filtered.length} personas`;
+      document.getElementById('downloadBtnText').textContent = isJue
+        ? `Descargar Excel Jueves (${filtered.length})`
+        : `Descargar Excel Viernes (${filtered.length})`;
+
+      const btnJ = document.getElementById('tabBtnJueves');
+      const btnV = document.getElementById('tabBtnViernes');
+      if (isJue) {
+        btnJ.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer';
+        btnV.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer';
+      } else {
+        btnV.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#1c1c1e] text-white transition cursor-pointer';
+        btnJ.className = 'px-3 py-1 rounded-full text-[11px] font-semibold bg-[#f2f2f7] text-[#6e6e73] hover:text-[#1c1c1e] transition cursor-pointer';
+      }
+
+      const container = document.getElementById('attendeeListContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-[13px] text-[#8e8e93]">Sin resultados para este filtro.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((r) => `
+        <div class="py-2.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-[#f2f2f7] flex items-center justify-center text-[12px] font-semibold text-[#1c1c1e] shrink-0">
+              ${r.initials}
+            </div>
+            <div class="min-w-0">
+            <div class="text-[13px] font-semibold text-[#1c1c1e] truncate">${r.nombre}</div>
+            <div class="text-[11px] text-[#8e8e93] truncate">${r.emailContacto || r.emailCuenta || '—'}</div>
+          </div>
+        </div>
+        <span class="text-[11px] font-medium text-[#6e6e73] bg-[#f5f5f7] px-2.5 py-1 rounded-full shrink-0">
+          ${state.activeTab === 'jueves' ? 'Jueves 3 Dic' : 'Viernes 4 Dic'}
+        </span>
+      </div>
+    `).join('');
+    }
+
+    function updateDuplicateCard() {
+      const body = document.getElementById('dupCardBody');
+      const dots = document.getElementById('dupDotsContainer');
+
+      if (DUPLICATE_RECORDS.length === 0) {
+        body.innerHTML = `
+          <div class="w-11 h-11 rounded-full bg-[#f2f2f7] flex items-center justify-center mx-auto text-[13px] font-bold text-[#1c1c1e]">✓</div>
+          <div class="text-[13px] font-semibold text-[#1c1c1e] mt-1.5">Sin duplicados</div>
+          <div class="text-[11px] text-[#8e8e93]">Base limpia</div>
+        `;
+        dots.innerHTML = '';
+        return;
+      }
+
+      if (state.dupSlideIndex >= DUPLICATE_RECORDS.length) state.dupSlideIndex = 0;
+      const item = DUPLICATE_RECORDS[state.dupSlideIndex];
+      const diasEtiqueta = [item.vaJueves ? 'Jueves' : '', item.vaViernes ? 'Viernes' : ''].filter(Boolean).join(' y ');
+
+      body.innerHTML = `
+        <div class="w-11 h-11 rounded-full bg-[#f2f2f7] flex items-center justify-center mx-auto text-[12px] font-bold text-[#1c1c1e]">
+          ${item.initials}
+        </div>
+        <div class="text-[13px] font-semibold text-[#1c1c1e] mt-1.5 truncate">${item.nombre}</div>
+        <div class="text-[11px] text-[#8e8e93] truncate">${item.estadoDuplicado} · ${diasEtiqueta}</div>
+      `;
+
+      const maxDots = Math.min(DUPLICATE_RECORDS.length, 6);
+      dots.innerHTML = Array.from({ length: maxDots }, (_, i) => {
+        const active = (state.dupSlideIndex % maxDots) === i;
+        return `<button type="button" data-dot="${i}" class="w-1.5 h-1.5 rounded-full transition cursor-pointer ${active ? 'bg-[#1c1c1e] w-3' : 'bg-[#d1d1d6]'}"></button>`;
+      }).join('');
+
+      dots.querySelectorAll('button[data-dot]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.dupSlideIndex = Number(btn.dataset.dot);
+          updateDuplicateCard();
+        });
+      });
+    }
+
+    function updateChart(m) {
+      const ctx = document.getElementById('mainChartCanvas').getContext('2d');
+      if (mainChart) mainChart.destroy();
+
+      mainChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Jueves 3 Dic', 'Viernes 4 Dic', 'Solo Jueves', 'Solo Viernes'],
+          datasets: [{
+            label: 'Personas',
+            data: [m.totalJueves, m.totalViernes, m.soloJueves, m.soloViernes],
+            backgroundColor: ['#1c1c1e', '#3a3a3c', '#8e8e93', '#aeaeb2'],
+            borderRadius: 10,
+            borderSkipped: false,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: '#6e6e73', font: { size: 11, weight: '600' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(0,0,0,0.04)' },
+              border: { display: false },
+              ticks: { color: '#8e8e93', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDashboard() {
+      const m = computeMetrics(getActiveRecords());
+
+      document.getElementById('topTotalPeople').textContent = m.totalRecords;
+      document.getElementById('modePill').textContent = state.excludeExactDuplicates ? 'Solo asistentes únicos' : 'Todos los registros';
+      document.getElementById('juevesSummaryText').textContent = `${m.totalJueves} Jueves`;
+      document.getElementById('viernesSummaryText').textContent = `${m.totalViernes} Viernes`;
+
+      document.getElementById('pillJueNum').textContent = m.totalJueves;
+      document.getElementById('pillVieNum').textContent = m.totalViernes;
+
+      document.getElementById('circleJueVal').textContent = m.totalJueves;
+      document.getElementById('circleVieVal').textContent = m.totalViernes;
+      document.getElementById('circleSoloJueVal').textContent = m.soloJueves;
+      document.getElementById('circleSoloVieVal').textContent = m.soloViernes;
+
+      document.getElementById('totalRegistrosLabel').textContent = m.totalRecords;
+      document.getElementById('soloVieSubLabel').textContent = m.soloViernes;
+      document.getElementById('totalBoletosLabel').textContent = m.totalBoletos;
+      document.getElementById('cardBoletosNum').textContent = `${m.totalBoletos} Boletos`;
+
+      document.getElementById('heroJuevesCount').textContent = `${m.totalJueves} personas`;
+      document.getElementById('heroSoloJueves').textContent = m.soloJueves;
+      document.getElementById('heroAmbosJue').textContent = m.enAmbosDias;
+      document.getElementById('heroViernesCount').textContent = `${m.totalViernes} personas`;
+      document.getElementById('heroSoloViernes').textContent = m.soloViernes;
+      document.getElementById('heroAmbosVie').textContent = m.enAmbosDias;
+
+      const sumDias = Math.max(m.totalJueves + m.totalViernes, 1);
+      document.getElementById('barJueves').style.width = `${(m.totalJueves / sumDias) * 100}%`;
+      document.getElementById('barViernes').style.width = `${(m.totalViernes / sumDias) * 100}%`;
+
+      document.getElementById('countTabJueves').textContent = m.totalJueves;
+      document.getElementById('countTabViernes').textContent = m.totalViernes;
+      document.getElementById('chartTotalPill').textContent = `${m.totalRecords} total`;
+
+      updateTopSegment();
+      updateAttendeeList();
+      updateDuplicateCard();
+      updateChart(m);
+    }
+
+    function parseDelimitedText(text, delimiter) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function normalizeGoogleSheetUrl(rawUrl) {
+      const clean = (rawUrl || '').trim();
+      if (!clean) return '';
+      if (/docs\.google\.com\/forms\//i.test(clean)) {
+        throw new Error('Usa el enlace de tu Hoja de cálculo vinculada, no el del formulario.');
+      }
+      // Acepta URL completa de Sheets o un ID directo de hoja
+      const sheetIdMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/) || (/^[a-zA-Z0-9-_]{20,}$/.test(clean) ? [null, clean] : null);
+      if (sheetIdMatch && sheetIdMatch[1]) {
+        const gidMatch = clean.match(/[?&#]gid=([0-9]+)/);
+        const gid = gidMatch ? gidMatch[1] : '0';
+        if (clean.includes('output=csv') || clean.includes('format=csv')) return clean;
+        return `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/export?format=csv&gid=${gid}`;
+      }
+      return clean;
+    }
+
+    function importSpreadsheetData(rawText, sourceLabel = 'En vivo', silent = false, { allowAlert = true } = {}) {
+      const trimmed = (rawText || '').trim();
+      if (!trimmed) {
+        if (!silent) showToast('No hay datos para importar.');
+        return false;
+      }
+
+      const firstLine = trimmed.split(/\r?\n/)[0] || '';
+      const delimiter = firstLine.includes('\t') ? '\t' : ',';
+      const parsed = parseDelimitedText(trimmed, delimiter);
+      if (!parsed.length) return false;
+
+      let startIdx = 0;
+      let colMap = { ts: 0, email1: 1, email2: 2, name: 3, days: 4, ads: 5, conf1: 6, conf2: 7 };
+      const headerRow = parsed[0].map(h => normalizeText(h));
+      const hasHeader = headerRow.some(h => h.includes('marca temporal') || h.includes('nombre completo') || h.includes('correo') || h.includes('que dia'));
+
+      if (hasHeader) {
+        startIdx = 1;
+        const findCol = (preds, fb) => {
+          const i = headerRow.findIndex(h => preds.some(p => h.includes(p)));
+          return i !== -1 ? i : fb;
+        };
+        colMap.ts = findCol(['marca temporal', 'timestamp'], 0);
+        colMap.email1 = findCol(['direccion de correo', 'correo electronico'], 1);
+        const secondEmail = headerRow.findIndex((h, idx) => idx > colMap.email1 && h.includes('correo'));
+        colMap.email2 = secondEmail !== -1 ? secondEmail : colMap.email1;
+        colMap.name = findCol(['nombre completo', 'nombre'], 3);
+        colMap.days = findCol(['que dia', 'dia(s)', 'asistir al foro'], 4);
+        colMap.ads = findCol(['adscripcion', 'instancia'], 5);
+        colMap.conf1 = findCol(['fabrizio sebastiani', 'juego arriesgado'], 6);
+        colMap.conf2 = findCol(['mauricio merino', 'aprende mas rapido'], 7);
+      }
+
+      const validRows = parsed
+        .slice(startIdx)
+        .filter(cols => {
+          const n = (cols[colMap.name] || '').trim();
+          const d = (cols[colMap.days] || '').trim();
+          if (!n || !d) return false;
+          if (normalizeText(n) === 'nombre completo' || normalizeText(n) === 'nombre') return false;
+          return true;
+        })
+        .map(cols => [
+          cols[colMap.ts] || '',
+          cols[colMap.email1] || cols[colMap.email2] || '',
+          cols[colMap.email2] || cols[colMap.email1] || '',
+          cols[colMap.name] || '',
+          cols[colMap.days] || '',
+          cols[colMap.ads] || '',
+          cols[colMap.conf1] || '',
+          cols[colMap.conf2] || ''
+        ]);
+
+      if (!validRows.length) {
+        if (!silent) showToast('No se encontraron filas válidas.');
+        return false;
+      }
+
+      const processed = processRecords(validRows);
+      const newlyAdded = syncRecordsWithAlert(processed, { allowAlert });
+
+      ALL_RECORDS = processed;
+      DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+      state.dupSlideIndex = 0;
+      state.sourceLabel = sourceLabel;
+
+      try {
+        localStorage.setItem(STORAGE_KEY_ROWS, JSON.stringify(validRows));
+        localStorage.setItem(STORAGE_KEY_SOURCE, state.sourceLabel);
+      } catch (_) {}
+
+      updateConnectionBadge();
+      renderDashboard();
+      if (!silent && newlyAdded.length === 0) {
+        showToast(`Sincronizado: ${ALL_RECORDS.length} registros`);
+      }
+      return true;
+    }
+
+    async function fetchAndSyncFromUrl(rawUrl, silent = false, { allowAlert = true } = {}) {
+      try {
+        const url = normalizeGoogleSheetUrl(rawUrl);
+        if (!url) return false;
+        const bustedUrl = `${url}${url.includes('?') ? '&' : '?'}_t=${Date.now()}`;
+        const res = await fetch(bustedUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Error al consultar la hoja');
+        const csv = await res.text();
+        if (/<!doctype html>|<html/i.test(csv.slice(0, 200))) {
+          throw new Error('La hoja requiere acceso público o publicación CSV');
+        }
+        state.connectedUrl = url;
+        const now = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        state.sourceLabel = `En vivo · ${now}`;
+        try {
+          localStorage.setItem(STORAGE_KEY_URL, url);
+          localStorage.setItem(STORAGE_KEY_SOURCE, state.sourceLabel);
+        } catch (_) {}
+        updateConnectionBadge();
+        return importSpreadsheetData(csv, state.sourceLabel, silent, { allowAlert });
+      } catch (err) {
+        if (!silent) showToast(err.message || 'No se pudo conectar');
+        return false;
+      }
+    }
+
+    function startLivePolling() {
+      if (state.liveTimerId) clearInterval(state.liveTimerId);
+      if (!state.connectedUrl) return;
+      state.liveTimerId = setInterval(() => {
+        if (!document.hidden && state.connectedUrl) {
+          fetchAndSyncFromUrl(state.connectedUrl, true, { allowAlert: true });
+        }
+      }, 15000);
+    }
+
+    async function downloadExcel(dayScope = 'all') {
+      if (!window.ExcelJS) return;
+      const records = getActiveRecords();
+      const juevesList = records.filter(r => r.vaJueves);
+      const viernesList = records.filter(r => r.vaViernes);
+      const m = computeMetrics(records);
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Foro Ciencia UDG 2026';
+
+      if (dayScope === 'all' || dayScope === 'jueves') {
+        const wsJ = wb.addWorksheet('Jueves 3 Dic');
+        wsJ.columns = [
+          { header: 'Folio', key: 'folio', width: 15 },
+          { header: 'Nombre Completo', key: 'nombre', width: 34 },
+          { header: 'Correo', key: 'correo', width: 30 },
+          { header: 'Día Asignado', key: 'dia', width: 18 },
+          { header: 'Adscripción', key: 'ads', width: 14 },
+          { header: 'Magistral 1', key: 'c1', width: 13 },
+          { header: 'Magistral 2', key: 'c2', width: 13 }
+        ];
+        juevesList.forEach((r, idx) => {
+          wsJ.addRow({
+            folio: `FC26-JUE-${String(idx + 1).padStart(3, '0')}`,
+            nombre: r.nombre,
+            correo: r.emailContacto || r.emailCuenta,
+            dia: 'Jueves 3 Dic',
+            ads: r.adscripcion,
+            c1: r.conf1,
+            c2: r.conf2
+          });
+        });
+      }
+
+      if (dayScope === 'all' || dayScope === 'viernes') {
+        const wsV = wb.addWorksheet('Viernes 4 Dic');
+        wsV.columns = [
+          { header: 'Folio', key: 'folio', width: 15 },
+          { header: 'Nombre Completo', key: 'nombre', width: 34 },
+          { header: 'Correo', key: 'correo', width: 30 },
+          { header: 'Día Asignado', key: 'dia', width: 18 },
+          { header: 'Adscripción', key: 'ads', width: 14 }
+        ];
+        viernesList.forEach((r, idx) => {
+          wsV.addRow({
+            folio: `FC26-VIE-${String(idx + 1).padStart(3, '0')}`,
+            nombre: r.nombre,
+            correo: r.emailContacto || r.emailCuenta,
+            dia: 'Viernes 4 Dic',
+            ads: r.adscripcion
+          });
+        });
+      }
+
+      if (dayScope === 'all') {
+        const wsR = wb.addWorksheet('Resumen');
+        wsR.addRow(['Concepto', 'Total']);
+        wsR.addRow(['Total Jueves 3 Dic', m.totalJueves]);
+        wsR.addRow(['Total Viernes 4 Dic', m.totalViernes]);
+        wsR.addRow(['Solo Jueves', m.soloJueves]);
+        wsR.addRow(['Solo Viernes', m.soloViernes]);
+        wsR.addRow(['Total Boletos FIL', m.totalBoletos]);
+      }
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      const suffix = dayScope === 'jueves' ? 'Jueves_3_Dic' : dayScope === 'viernes' ? 'Viernes_4_Dic' : 'General';
+      link.download = `Control_Foro_Ciencia_UDG_${suffix}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast('Archivo Excel descargado');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      let autoConnectDisabled = false;
+      try {
+        autoConnectDisabled = localStorage.getItem(STORAGE_KEY_AUTOCONNECT_DISABLED) === '1';
+        const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || (!autoConnectDisabled && DEFAULT_SHEET_ID ? normalizeGoogleSheetUrl(DEFAULT_SHEET_ID) : '');
+        const savedRows = localStorage.getItem(STORAGE_KEY_ROWS);
+        const savedSource = localStorage.getItem(STORAGE_KEY_SOURCE);
+        if (savedUrl) {
+          state.connectedUrl = savedUrl;
+          document.getElementById('sheetUrlInput').value = savedUrl;
+        }
+        if (savedRows) {
+          const parsed = JSON.parse(savedRows);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            ALL_RECORDS = processRecords(parsed);
+            DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+            if (savedSource) state.sourceLabel = savedSource;
+          }
+        }
+      } catch (_) {}
+
+      syncRecordsWithAlert(ALL_RECORDS, { allowAlert: false });
+      updateConnectionBadge();
+      renderDashboard();
+
+      document.getElementById('btnDismissAlert').addEventListener('click', () => {
+        const alertBox = document.getElementById('newRegistrationAlert');
+        alertBox.classList.add('hidden');
+        alertBox.classList.remove('flex');
+      });
+
+      if (state.connectedUrl) {
+        fetchAndSyncFromUrl(state.connectedUrl, true, { allowAlert: false }).then(() => {
+          startLivePolling();
+        });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.connectedUrl) {
+          fetchAndSyncFromUrl(state.connectedUrl, true, { allowAlert: true });
+        }
+      });
+
+      document.getElementById('toggleUnique').addEventListener('change', (e) => {
+        state.excludeExactDuplicates = e.target.checked;
+        renderDashboard();
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        updateAttendeeList();
+      });
+
+      document.getElementById('tabBtnJueves').addEventListener('click', () => {
+        state.activeTab = 'jueves';
+        updateAttendeeList();
+      });
+
+      document.getElementById('tabBtnViernes').addEventListener('click', () => {
+        state.activeTab = 'viernes';
+        updateAttendeeList();
+      });
+
+      document.getElementById('btnQuickJueves').addEventListener('click', () => {
+        state.activeTab = 'jueves';
+        updateAttendeeList();
+      });
+
+      document.getElementById('btnQuickViernes').addEventListener('click', () => {
+        state.activeTab = 'viernes';
+        updateAttendeeList();
+      });
+
+      document.getElementById('segTabDias').addEventListener('click', () => {
+        state.topSegment = 'dias';
+        updateTopSegment();
+      });
+
+      document.getElementById('segTabConfs').addEventListener('click', () => {
+        state.topSegment = 'confs';
+        updateTopSegment();
+      });
+
+      document.getElementById('btnDownloadExcelMain').addEventListener('click', () => {
+        downloadExcel(state.activeTab);
+      });
+      document.getElementById('btnExportJueves').addEventListener('click', () => downloadExcel('jueves'));
+      document.getElementById('btnExportViernes').addEventListener('click', () => downloadExcel('viernes'));
+      document.getElementById('btnExportFromTile').addEventListener('click', () => downloadExcel('all'));
+
+      const modal = document.getElementById('importModal');
+      document.getElementById('btnOpenImport').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('closeImportBtn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('btnFetchUrl').addEventListener('click', async () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY_AUTOCONNECT_DISABLED);
+        } catch (_) {}
+        const ok = await fetchAndSyncFromUrl(document.getElementById('sheetUrlInput').value, false, { allowAlert: false });
+        if (ok) {
+          startLivePolling();
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('btnRefreshConnectedUrl').addEventListener('click', () => {
+        if (state.connectedUrl) fetchAndSyncFromUrl(state.connectedUrl, false, { allowAlert: true });
+      });
+
+      document.getElementById('csvFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (importSpreadsheetData(ev.target.result, file.name, false, { allowAlert: true })) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnApplyPaste').addEventListener('click', () => {
+        const txt = document.getElementById('pasteDataTextarea').value;
+        if (importSpreadsheetData(txt, 'Pegado directo', false, { allowAlert: true })) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      document.getElementById('btnLoadSample').addEventListener('click', () => {
+        document.getElementById('pasteDataTextarea').value = RAW_DATA.map(r => r.join('\t')).join('\n');
+      });
+
+      document.getElementById('btnRestoreDefault').addEventListener('click', () => {
+        if (state.liveTimerId) clearInterval(state.liveTimerId);
+        state.connectedUrl = '';
+        state.sourceLabel = 'Corte local';
+        state.initializedBaseline = false;
+        document.getElementById('sheetUrlInput').value = '';
+        try {
+          localStorage.setItem(STORAGE_KEY_AUTOCONNECT_DISABLED, '1');
+          localStorage.removeItem(STORAGE_KEY_URL);
+          localStorage.removeItem(STORAGE_KEY_ROWS);
+          localStorage.removeItem(STORAGE_KEY_SOURCE);
+        } catch (_) {}
+        ALL_RECORDS = processRecords(RAW_DATA);
+        DUPLICATE_RECORDS = ALL_RECORDS.filter(r => r.isAnyDuplicate);
+        state.dupSlideIndex = 0;
+        syncRecordsWithAlert(ALL_RECORDS, { allowAlert: false });
+        updateConnectionBadge();
+        renderDashboard();
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast('Base inicial restaurada');
+      });
+    });
+  </script>
+</body>
+</html>
